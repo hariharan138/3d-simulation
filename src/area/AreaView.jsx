@@ -4,6 +4,7 @@ import AreaScene from './AreaScene.jsx';
 import { CATEGORIES, centroid, loadArea } from './osm.js';
 import { loadGooglePlaces } from './places.js';
 import { buildGraph, walkRoute } from './route.js';
+import { streetDetails } from './details.js';
 import { fillHouses, sampleArea, streetTrees } from './fill.js';
 import { useSite } from './useSite.js';
 
@@ -147,6 +148,31 @@ export default function AreaView({ zone, lights }) {
     return c;
   }, [allPlaces]);
 
+  // Street-level detail for the realistic style.
+  const details = useMemo(
+    () => (area && look === 'real' && mode === 'map' ? streetDetails({ ...area, places: allPlaces }, site.radius, `${site.center.lat},${site.center.lng}`) : null),
+    [area, allPlaces, look, mode, site.radius, site.center.lat, site.center.lng],
+  );
+
+  // Your own scan: the file stays in this browser tab; its placement is remembered.
+  const [scanUrl, setScanUrl] = useState(null);
+  const [scanErr, setScanErr] = useState('');
+  const scanPose = site.scan ?? { pos: null, rotDeg: 0, scale: 1 };
+  const scanAt = scanPose.pos ?? [home[0], 0, home[1]];
+  const setScan = (patch) => update({ scan: { ...scanPose, pos: scanAt, ...patch } });
+  const onScanFile = (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    if (!/\.(glb|gltf)$/i.test(f.name)) {
+      setScanErr('Choose a .glb or .gltf file');
+      return;
+    }
+    setScanErr('');
+    if (scanUrl) URL.revokeObjectURL(scanUrl);
+    setScanUrl(URL.createObjectURL(f));
+  };
+  const scan = scanUrl || site.scanUrl ? { url: scanUrl || site.scanUrl, pos: scanAt, rotDeg: scanPose.rotDeg, scale: scanPose.scale } : null;
+
   // Walking route along real streets from your building to the picked place.
   const graph = useMemo(() => (raw ? buildGraph(raw.roads) : null), [raw]);
   const selected = allPlaces.find((p) => p.id === selectedId) || null;
@@ -195,6 +221,8 @@ export default function AreaView({ zone, lights }) {
             showStreets={showStreets}
             route={route}
             look={look}
+            details={details}
+            scan={scan}
             site={site}
             pickMode={pickMode}
             onPick={(id) => {
@@ -339,6 +367,39 @@ export default function AreaView({ zone, lights }) {
           </>
         )}
 
+        <div className="label">Your own 3D scan (optional)</div>
+        <p className="muted small">
+          Scan your building's front or your street with Scaniverse (like your room), export a .glb, and load it here.
+          It shows up at your building; move it into place.
+        </p>
+        <input type="file" accept=".glb,.gltf" onChange={onScanFile} aria-label="Load a 3D scan" />
+        {scanErr && <p className="small err">{scanErr}</p>}
+        {scan && (
+          <>
+            <div className="nudge">
+              <span />
+              <button className="btn" onClick={() => setScan({ pos: [scanAt[0], scanAt[1], scanAt[2] - 1] })} aria-label="Move scan north">↑</button>
+              <span />
+              <button className="btn" onClick={() => setScan({ pos: [scanAt[0] - 1, scanAt[1], scanAt[2]] })} aria-label="Move scan west">←</button>
+              <button className="btn" onClick={() => setScan({ rotDeg: (scanPose.rotDeg + 15) % 360 })} aria-label="Turn scan 15 degrees">⟳</button>
+              <button className="btn" onClick={() => setScan({ pos: [scanAt[0] + 1, scanAt[1], scanAt[2]] })} aria-label="Move scan east">→</button>
+              <span />
+              <button className="btn" onClick={() => setScan({ pos: [scanAt[0], scanAt[1], scanAt[2] + 1] })} aria-label="Move scan south">↓</button>
+              <span />
+            </div>
+            <div className="row">
+              <button className="btn" onClick={() => setScan({ pos: [scanAt[0], scanAt[1] + 0.5, scanAt[2]] })}>Raise</button>
+              <button className="btn" onClick={() => setScan({ pos: [scanAt[0], scanAt[1] - 0.5, scanAt[2]] })}>Lower</button>
+              <button className="btn" onClick={() => setScan({ scale: +(scanPose.scale * 1.1).toFixed(3) })}>Bigger</button>
+              <button className="btn" onClick={() => setScan({ scale: +(scanPose.scale / 1.1).toFixed(3) })}>Smaller</button>
+            </div>
+            <p className="muted small">
+              The file stays in this tab only. To keep it, put it in public/scans/ and set "scanUrl" in site.json (e.g.
+              "/scans/street.glb").
+            </p>
+          </>
+        )}
+
         <div className="label">Places nearby ({allPlaces.length})</div>
         <div className="chips">
           {Object.entries(CATEGORIES).map(([k, c]) => (
@@ -381,9 +442,20 @@ export default function AreaView({ zone, lights }) {
             ) : (
               <span className="muted small">No street route found to this place.</span>
             )}
-            <button className="btn" onClick={() => setSelectedId(null)}>
-              Clear route
-            </button>
+            <div className="row">
+              <button className="btn" onClick={() => setFocus('place')}>
+                Street-level view
+              </button>
+              <button
+                className="btn"
+                onClick={() => {
+                  setSelectedId(null);
+                  if (focus === 'place') setFocus('building');
+                }}
+              >
+                Clear route
+              </button>
+            </div>
           </div>
         )}
 

@@ -4,6 +4,9 @@ import { Html, OrbitControls } from '@react-three/drei';
 import RoomModel from '../scene/RoomModel.jsx';
 import { CATEGORIES, centroid } from './osm.js';
 import GoogleTiles from './GoogleTiles.jsx';
+import StreetDetails from './StreetDetails.jsx';
+import { useGLTF } from '@react-three/drei';
+import { Suspense } from 'react';
 
 // Room footprint centre in room.json coordinates (the room is 4.15 x 4.1 m).
 const ROOM_CENTER = [2.07, 2.05];
@@ -523,6 +526,26 @@ function RouteLine({ route, lift, look }) {
   );
 }
 
+// Your own 3D scan (.glb, e.g. from Scaniverse) of the building or street, placed by hand.
+function ScanModel({ scan }) {
+  const { scene } = useGLTF(scan.url);
+  const model = useMemo(() => {
+    const m = scene.clone(true);
+    m.traverse((n) => {
+      if (n.isMesh) {
+        n.castShadow = true;
+        n.receiveShadow = true;
+      }
+    });
+    return m;
+  }, [scene]);
+  return (
+    <group position={scan.pos} rotation={[0, (scan.rotDeg * Math.PI) / 180, 0]} scale={scan.scale}>
+      <primitive object={model} />
+    </group>
+  );
+}
+
 export default function AreaScene({
   area,
   site,
@@ -540,6 +563,8 @@ export default function AreaScene({
   showStreets = true,
   route = null,
   look = 'clean', // 'clean' (street-map look) | 'real' (painted houses, windows)
+  details = null, // street detail from details.js (realistic style)
+  scan = null, // { url, pos, rotDeg, scale }
 }) {
   const clean = look === 'clean';
   // In Google 3D, pins and the route float a little higher so they clear the real buildings' ground mesh.
@@ -572,6 +597,19 @@ export default function AreaScene({
       const fz = Math.cos(p.rotY);
       c.target.set(p.x, p.y + 1.5, p.z);
       cam.position.set(p.x + fx * 9, p.y + 1.6, p.z + fz * 9);
+    } else if (focus === 'place' && selectedPlace) {
+      // Street level, a few metres back from the place, looking at it.
+      const p = places.find((q) => q.id === selectedPlace);
+      if (p) {
+        const [hx, hz] = mine ? centroid(mine.points) : [0, 0];
+        let dx = hx - p.x;
+        let dz = hz - p.z;
+        const L = Math.hypot(dx, dz) || 1;
+        dx /= L;
+        dz /= L;
+        c.target.set(p.x, 2.5, p.z);
+        cam.position.set(p.x + dx * 16, 4.5, p.z + dz * 16);
+      }
     } else if (mine) {
       const [cx, cz] = centroid(mine.points);
       c.target.set(cx, 4, cz);
@@ -581,7 +619,8 @@ export default function AreaScene({
       cam.position.set(140, 160, 200);
     }
     c.update();
-  }, [mine, focus, site.myFloor, site.floorHeight, site.room.offset, site.room.rotation]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mine, focus, site.myFloor, site.floorHeight, site.room.offset, site.room.rotation, focus === 'place' ? selectedPlace : null]);
 
   const treePoints = useMemo(() => (area ? [...area.trees, ...(area.streetTrees ?? [])] : []), [area]);
   const r = site.radius;
@@ -639,7 +678,13 @@ export default function AreaScene({
           {focus !== 'straight' && generated.length > 0 && <GeneratedHouses houses={generated} pickMode={pickMode} onPick={onPick} look={look} />}
           {!clean && <Trees points={treePoints} />}
           {!clean && <RoofDetails buildings={others} />}
+          {!clean && details && focus !== 'straight' && <StreetDetails d={details} lights={lights} />}
         </>
+      )}
+      {scan?.url && (
+        <Suspense fallback={null}>
+          <ScanModel scan={scan} />
+        </Suspense>
       )}
       {area && mine && <MyBuilding b={mine} site={site} zone={zone} lights={lights} outlineOnly={!!google} />}
       {area && (

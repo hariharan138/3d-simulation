@@ -34,6 +34,12 @@ Switch to **Building and area** (bottom-left). It loads the real buildings, road
 
 Your location and building are saved in your browser only, not in the repo. **Copy settings** gives you the JSON for `src/data/site.json` if you want it in the code (the repo is public, so only do that if you're fine with the location being public). Where OpenStreetMap has few buildings, empty lots along each street are filled with typical houses; where the area is fully mapped (more than 120 buildings), only the real footprints are used. You can switch this with **Fill in houses missing from the map**. Buildings without height data get floors estimated from their footprint size (small plots G+1/G+2, larger footprints apartment blocks). The realistic style adds a water tank and staircase room on flat roofs and trees along the streets. The public map servers are often busy; the app retries each one and moves to the next, showing which it's on. If no map server can be reached, sample streets are shown and the panel says so. Map data © OpenStreetMap contributors.
 
+### Street detail and your own scan
+
+In the **Realistic** style the streets get electric poles with wires (street lights on every other pole, lit at night), compound walls with gates around houses that stand apart, a signboard and rolling shutter on buildings that have a shop, and parked two-wheelers, autos and cars. All of it is generated from the open map data. Pick a place and press **Street-level view** to stand on the street in front of it.
+
+Google's imagery can't be copied into the model (their terms don't allow it). For the real look, scan your building's front or your street with Scaniverse, export a `.glb`, and load it under **Your own 3D scan**; it appears at your building and can be moved, turned, raised and resized. To keep it, put the file in `public/scans/` and set `"scanUrl": "/scans/street.glb"` in `src/data/site.json`.
+
 ### Map style
 
 **Map** view has two styles: **Clean map** (the default; a familiar street-map look with light grey land, white streets, yellow main roads, plain grey 3D buildings, teardrop place markers with icons, and a blue walking route) and **Realistic** (painted houses with windows, roof water tanks, trees and shadows).

@@ -1,32 +1,14 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import room from '../data/room.json';
+import { ClosetOpening, Door, FurniturePiece, Switchboard, Window } from './Furniture.jsx';
+import { tiles } from './textures.js';
 
 // Builds the room from src/data/room.json (units: metres, origin at back-left floor corner).
 const WALL_T = 0.1;
 const H = room.ceiling_height;
 const WALL_COLOR = '#f7f3ec';
 const WALL_OPACITY = 0.35; // see-through so the furniture stays visible
-
-const OBJECT_COLORS = {
-  wardrobe: '#f5f5f5',
-  wall_shelf: '#b08968',
-  kitchen_counter: '#8a8a8a',
-  counter_chair: '#e8e8e8',
-  study_table: '#a0785a',
-  table_chair: '#e8833a',
-  bags_under_table: '#222222',
-  mattress: '#c9d6e8',
-  backpack: '#222222',
-  pink_cushion: '#e88fb0',
-  black_device: '#111111',
-  chair_2: '#d0d0d0',
-  white_stand: '#fafafa',
-  black_container: '#111111',
-  door_mat: '#8fa37a',
-  towels: '#7fb7c9',
-  hanging_bag: '#222222',
-};
 
 const opening = (id) => room.openings.find((o) => o.id === id);
 
@@ -87,12 +69,13 @@ export default function RoomModel() {
   const panelAngle = Math.atan2(dz, dx);
 
   const sw = room.fixtures[0];
+  const floorTex = useMemo(tiles, []);
 
   return (
     <group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <shapeGeometry args={[floorShape]} />
-        <meshStandardMaterial color="#d8c3a5" />
+        <meshStandardMaterial color="#ffffff" map={floorTex} roughness={0.6} />
       </mesh>
 
       {/* Walls, following the floor outline */}
@@ -103,16 +86,15 @@ export default function RoomModel() {
       <Wall axis="x" fixed={4.1} start={0} end={4.15} opening={WINDOW} />
       <Wall axis="z" fixed={0} start={0} end={4.1} />
 
-      {/* Window glass and curtain */}
-      <Box size={[1.0, 1.1, 0.02]} position={[3.4, 1.5, 4.1]} color="#9ed3ff" opacity={0.4} />
-      <Box size={[1.1, 1.3, 0.05]} position={[3.4, 1.6, 4.05]} color="#e8dcc8" />
+      {/* Door, closet opening, window and switchboard */}
+      <Door z0={DOOR.s0} z1={DOOR.s1} h={DOOR.y1} />
+      <ClosetOpening x0={CLOSET.s0} x1={CLOSET.s1} h={CLOSET.y1} />
+      <Window x0={WINDOW.s0} x1={WINDOW.s1} y0={WINDOW.y0} y1={WINDOW.y1} />
+      <Switchboard pos={sw.pos} />
 
-      {/* Switchboard on the notch wall */}
-      <Box size={[0.3, 0.3, 0.03]} position={[sw.pos[0], sw.pos[1], sw.pos[2] + 0.06]} color="#eeeeee" />
-
-      {/* Furniture and objects */}
+      {/* Furniture and objects (detailed models, placed from room.json) */}
       {room.objects.map((o) => (
-        <Box key={o.id} size={o.size} position={o.center} color={OBJECT_COLORS[o.id] ?? '#999999'} />
+        <FurniturePiece key={o.id} o={o} />
       ))}
 
       {/* Uncertain tall panel (likely an open door leaf) */}
@@ -121,6 +103,7 @@ export default function RoomModel() {
         position={[(ax0 + ax1) / 2, 1.0, (az0 + az1) / 2]}
         rotationY={-panelAngle}
         color="#8c7a68"
+        opacity={0.35}
       />
     </group>
   );

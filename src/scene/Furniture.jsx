@@ -1,6 +1,10 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { useFrame } from '@react-three/fiber';
+import { RoundedBox } from '@react-three/drei';
 import { check, curtain, granite, marble, quilt, stripes } from './textures.js';
+import FitModel, { PhotoMaterial } from './FitModel.jsx';
+import { MODELS, PHOTO_TEXTURES } from './assets.js';
 
 // Detailed furniture for every object in src/data/room.json.
 // Parts are written in room coordinates (metres, origin at the back-left floor corner).
@@ -35,14 +39,46 @@ function Mat({ c = '#999999', rough = 0.85, ...rest }) {
   return <meshStandardMaterial color={c} roughness={rough} {...rest} />;
 }
 
+// Uses a photo from assets.js PHOTO_TEXTURES when one is set for this surface, else the built-in look.
+function Surface({ surface, ...m }) {
+  const photo = surface && PHOTO_TEXTURES[surface];
+  if (photo) return <PhotoMaterial url={photo.url} repeat={photo.repeat} roughness={m.rough ?? 0.85} side={m.side} />;
+  return <Mat {...m} />;
+}
+
 // Box from ranges: r = [x0, x1, y0, y1, z0, z1]
 function B({ r: [x0, x1, y0, y1, z0, z1], rotY = 0, ...m }) {
   return (
     <mesh position={[(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]} rotation={[0, rotY, 0]} castShadow receiveShadow>
       <boxGeometry args={[x1 - x0, y1 - y0, z1 - z0]} />
-      <Mat {...m} />
+      <Surface {...m} />
     </mesh>
   );
+}
+
+// Rounded box from ranges, for soft things (mattress, pillows, cushions).
+function RB({ r: [x0, x1, y0, y1, z0, z1], radius = 0.03, ...m }) {
+  return (
+    <RoundedBox
+      args={[x1 - x0, y1 - y0, z1 - z0]}
+      radius={Math.min(radius, (y1 - y0) / 2 - 0.001)}
+      smoothness={4}
+      position={[(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]}
+      castShadow
+      receiveShadow
+    >
+      <Surface {...m} />
+    </RoundedBox>
+  );
+}
+
+// Eases a value toward a goal each frame (used for doors that open).
+function useEase(goal, rate = 3) {
+  const v = useRef(goal);
+  return (dt) => {
+    v.current += (goal - v.current) * Math.min(1, dt * rate);
+    return v.current;
+  };
 }
 
 function Cyl({ p, rad, h, rot = [0, 0, 0], rTop, ...m }) {
@@ -65,21 +101,48 @@ function Blob({ p, s, ...m }) {
 }
 
 // ---------- pieces ----------
-function Wardrobe() {
+// Wardrobe door on a hinge at (x, z). dir = +1 for the left door, -1 for the right one.
+function WardrobeDoor({ hingeZ, width, dir, open }) {
+  const g = useRef();
+  const ease = useEase(open ? 1.25 * dir : 0, 2.5);
+  useFrame((_, dt) => {
+    if (g.current) g.current.rotation.y = ease(dt);
+  });
+  const mid = (width / 2) * dir;
+  return (
+    <group ref={g} position={[0.355, 0, hingeZ]}>
+      <B r={[-0.005, 0.005, 0.05, 1.95, mid - width / 2, mid + width / 2]} c="#f7f5f0" rough={0.5} />
+      <B r={[0.005, 0.025, 0.9, 1.15, (width - 0.055) * dir - 0.01, (width - 0.055) * dir + 0.01]} c={STEEL.color} metalness={0.7} rough={0.35} />
+    </group>
+  );
+}
+
+function Wardrobe({ zone }) {
+  const open = zone === 'wardrobe';
   return (
     <>
-      <B r={[0, 0.35, 0, 2.0, 0.15, 1.65]} c="#f2efe9" rough={0.6} />
-      <B r={[0.35, 0.36, 0.05, 1.95, 0.17, 0.895]} c="#f7f5f0" rough={0.5} />
-      <B r={[0.35, 0.36, 0.05, 1.95, 0.905, 1.63]} c="#f7f5f0" rough={0.5} />
-      <B r={[0.36, 0.38, 0.9, 1.15, 0.85, 0.87]} c={STEEL.color} metalness={0.7} rough={0.35} />
-      <B r={[0.36, 0.38, 0.9, 1.15, 0.93, 0.95]} c={STEEL.color} metalness={0.7} rough={0.35} />
+      {/* carcass: back, top, bottom and sides, hollow so the inside shows when open */}
+      <B r={[0, 0.03, 0, 2.0, 0.15, 1.65]} c="#f2efe9" rough={0.6} />
+      <B r={[0, 0.35, 1.97, 2.0, 0.15, 1.65]} c="#f2efe9" rough={0.6} />
+      <B r={[0, 0.35, 0, 0.05, 0.15, 1.65]} c="#f2efe9" rough={0.6} />
+      <B r={[0, 0.35, 0, 2.0, 0.15, 0.17]} c="#f2efe9" rough={0.6} />
+      <B r={[0, 0.35, 0, 2.0, 1.63, 1.65]} c="#f2efe9" rough={0.6} />
+      {/* inside: shelves and folded clothes, seen when the doors open */}
+      <B r={[0.05, 0.34, 0.7, 0.72, 0.18, 1.62]} c="#e6e1d8" />
+      <B r={[0.05, 0.34, 1.3, 1.32, 0.18, 1.62]} c="#e6e1d8" />
+      <B r={[0.08, 0.3, 0.72, 0.9, 0.3, 0.7]} c="#3d5a80" rough={1} />
+      <B r={[0.08, 0.3, 0.72, 0.85, 0.9, 1.4]} c="#a8a29e" rough={1} />
+      <B r={[0.08, 0.3, 1.32, 1.52, 0.4, 0.9]} c="#7c2d3a" rough={1} />
+      <B r={[0.08, 0.3, 1.32, 1.45, 1.05, 1.5]} c="#e7e2d6" rough={1} />
+      <WardrobeDoor hingeZ={0.17} width={0.725} dir={1} open={open} />
+      <WardrobeDoor hingeZ={1.63} width={0.725} dir={-1} open={open} />
       {/* bags on top */}
       <Blob p={[0.18, 2.1, 0.5]} s={[0.16, 0.12, 0.22]} c="#2b2f36" />
       <Blob p={[0.2, 2.12, 0.95]} s={[0.15, 0.14, 0.2]} c="#c8d64a" />
       <Blob p={[0.17, 2.08, 1.35]} s={[0.14, 0.1, 0.18]} c="#3b5a8a" />
-      {/* clothes hanging on the door edge */}
-      <B r={[0.36, 0.46, 0.95, 1.95, 1.5, 1.62]} c="#2a2d33" rough={1} />
-      <B r={[0.36, 0.44, 1.2, 1.9, 1.38, 1.5]} c="#7a6f68" rough={1} />
+      {/* clothes hanging on the wardrobe's side, next to the doors */}
+      <B r={[0.05, 0.36, 0.95, 1.95, 1.66, 1.72]} c="#2a2d33" rough={1} />
+      <B r={[0.05, 0.3, 1.2, 1.9, 1.72, 1.77]} c="#7a6f68" rough={1} />
     </>
   );
 }
@@ -116,13 +179,13 @@ function KitchenCounter() {
   ];
   return (
     <>
-      <B r={[0, 0.58, 0.88, 0.92, 2.18, 4.1]} c="#ffffff" map={g} rough={0.35} />
+      <B r={[0, 0.58, 0.88, 0.92, 2.18, 4.1]} c="#ffffff" map={g} rough={0.35} surface="counter_top" />
       {[2.2, 3.15, 4.07].map((z) => (
         <B key={z} r={[0, 0.55, 0, 0.88, z - 0.03, z + 0.03]} c={cem} />
       ))}
       <B r={[0, 0.55, 0.38, 0.42, 2.2, 4.07]} c={cem} />
       {/* marble backsplash on the left wall */}
-      <B r={[0.05, 0.06, 0.92, 1.55, 2.18, 4.1]} c="#ffffff" map={m} rough={0.3} />
+      <B r={[0.05, 0.06, 0.92, 1.55, 2.18, 4.1]} c="#ffffff" map={m} rough={0.3} surface="backsplash" />
       {items.map(([x, z, c, h]) => (
         <Cyl key={z} p={[x, 0.92 + h / 2, z]} rad={0.04} h={h} c={c} rough={0.4} />
       ))}
@@ -205,17 +268,17 @@ function Mattress() {
   const soft = { rough: 1 };
   return (
     <>
-      <B r={[1.05, 2.7, 0, 0.16, 0.05, 1.6]} c="#1f2436" rough={0.95} />
+      <RB r={[1.05, 2.7, 0, 0.16, 0.05, 1.6]} radius={0.05} c="#1f2436" rough={0.95} />
       <Blob p={[1.45, 0.18, 1.05]} s={[0.4, 0.07, 0.45]} c="#b8b4d4" {...soft} />
       <Blob p={[1.5, 0.19, 0.7]} s={[0.35, 0.06, 0.35]} c="#9e9cbc" {...soft} />
       <Blob p={[1.55, 0.25, 0.95]} s={[0.2, 0.1, 0.18]} c="#f1ecdc" {...soft} />
       <Blob p={[1.78, 0.24, 0.75]} s={[0.15, 0.09, 0.13]} c="#7e8b55" {...soft} />
       {/* patterned quilt / pillow at the head */}
-      <B r={[1.25, 1.85, 0.16, 0.24, 0.08, 0.42]} c="#ffffff" map={q} {...soft} />
+      <RB r={[1.25, 1.85, 0.16, 0.26, 0.08, 0.42]} radius={0.04} c="#ffffff" map={q} surface="quilt" {...soft} />
       {/* pink blanket */}
       <Blob p={[2.32, 0.2, 0.5]} s={[0.25, 0.06, 0.35]} c="#f0a7a0" {...soft} />
       <Blob p={[2.25, 0.24, 0.2]} s={[0.14, 0.07, 0.15]} c="#f0a7a0" {...soft} />
-      <B r={[1.88, 2.3, 0.16, 0.2, 0.1, 0.4]} c="#2c2c30" {...soft} />
+      <RB r={[1.88, 2.3, 0.16, 0.22, 0.1, 0.4]} radius={0.025} c="#2c2c30" {...soft} />
     </>
   );
 }
@@ -231,7 +294,7 @@ function Backpack() {
 
 function PinkCushion() {
   const t = useMemo(check, []);
-  return <B r={[2.05, 2.45, 0, 0.1, 1.7, 2.05]} c="#ffffff" map={t} rough={1} />;
+  return <RB r={[2.05, 2.45, 0, 0.1, 1.7, 2.05]} radius={0.04} c="#ffffff" map={t} rough={1} surface="cushion" />;
 }
 
 function BlackDevice() {
@@ -266,7 +329,7 @@ function BlackContainer() {
 
 function DoorMat() {
   const t = useMemo(stripes, []);
-  return <B r={[3.6, 4.0, 0, 0.012, 2.15, 2.6]} c="#ffffff" map={t} rough={1} />;
+  return <B r={[3.6, 4.0, 0, 0.012, 2.15, 2.6]} c="#ffffff" map={t} rough={1} surface="door_mat" />;
 }
 
 function Towels() {
@@ -313,7 +376,9 @@ const PIECES = {
 };
 
 // Draws one object from room.json, shifted by however far its centre moved from BASE.
-export function FurniturePiece({ o }) {
+export function FurniturePiece({ o, zone }) {
+  const model = MODELS[o.id];
+  if (model) return <FitModel url={model.url} o={o} rotY={model.rotY} />;
   const Piece = PIECES[o.id];
   const base = BASE[o.id];
   if (!Piece || !base) {
@@ -328,7 +393,7 @@ export function FurniturePiece({ o }) {
   const off = [o.center[0] - base[0], o.center[1] - base[1], o.center[2] - base[2]];
   return (
     <group position={off} name={o.id}>
-      <Piece />
+      <Piece zone={zone} />
     </group>
   );
 }
@@ -342,7 +407,7 @@ export function Door({ z0, z1, h }) {
       <B r={[4.08, 4.22, 0, h + 0.06, z1, z1 + 0.06]} c={FRAME} rough={0.6} />
       <B r={[4.08, 4.22, h, h + 0.06, z0 - 0.06, z1 + 0.06]} c={FRAME} rough={0.6} />
       {/* closed leaf with two panels and a handle */}
-      <B r={[4.17, 4.21, 0, h, z0, z1]} c="#6b3d24" rough={0.55} />
+      <B r={[4.17, 4.21, 0, h, z0, z1]} c="#6b3d24" rough={0.55} surface="door" />
       <B r={[4.165, 4.17, 0.3, 0.9, z0 + 0.08, z1 - 0.08]} c="#7a4a2e" rough={0.5} />
       <B r={[4.165, 4.17, 1.05, h - 0.15, z0 + 0.08, z1 - 0.08]} c="#7a4a2e" rough={0.5} />
       <B r={[4.13, 4.165, h / 2 - 0.02, h / 2 + 0.02, z1 - 0.13, z1 - 0.05]} {...STEEL} c={STEEL.color} />
@@ -389,7 +454,7 @@ function CurtainHalf({ x0, x1 }) {
   }, [x0, x1]);
   return (
     <mesh geometry={geo} position={[(x0 + x1) / 2, 1.57, 4.0]} rotation={[0, Math.PI, 0]} castShadow>
-      <Mat c="#ffffff" map={t} rough={1} side={THREE.DoubleSide} />
+      <Surface c="#ffffff" map={t} rough={1} side={THREE.DoubleSide} surface="curtain" />
     </mesh>
   );
 }

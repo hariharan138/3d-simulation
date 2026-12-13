@@ -9,7 +9,9 @@
   {"id": "window", "wall": "front (Z=4.10)", "x": [2.9,3.9], "y": [0.95,2.05], "note": "curtain"}
  ],
  "fixtures": [
-  {"id": "switchboard", "wall": "notch (Z=1.0)", "pos": [2.95,1.35,1.0]}
+  {"id": "switchboard", "wall": "notch (Z=1.0)", "pos": [2.95,1.35,1.0]},
+  {"id": "ceiling_fan", "wall": "ceiling", "pos": [2.0,3.0,2.1], "estimated": true, "note": "not in the scan; move to where yours is"},
+  {"id": "tube_light", "wall": "left (X=0)", "pos": [0.05,2.45,2.6], "estimated": true, "note": "not in the scan; move to where yours is"}
  ],
  "objects": [
   {"id": "wardrobe", "desc": "Built-in wardrobe (white, clothes hung on door, bags on top)", "center": [0.175,1.0,0.9], "size": [0.35,2.0,1.5]},

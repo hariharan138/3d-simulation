@@ -2,6 +2,9 @@ import { useMemo } from 'react';
 import * as THREE from 'three';
 import room from '../data/room.json';
 import { ClosetOpening, Door, FurniturePiece, Switchboard, Window } from './Furniture.jsx';
+import { CeilingFan, TubeLight } from './Fixtures.jsx';
+import { PhotoMaterial } from './FitModel.jsx';
+import { PHOTO_TEXTURES } from './assets.js';
 import { tiles } from './textures.js';
 
 // Builds the room from src/data/room.json (units: metres, origin at back-left floor corner).
@@ -11,6 +14,7 @@ const WALL_COLOR = '#f7f3ec';
 const WALL_OPACITY = 0.35; // see-through so the furniture stays visible
 
 const opening = (id) => room.openings.find((o) => o.id === id);
+const fixture = (id) => room.fixtures.find((f) => f.id === id);
 
 // Opening rectangles, along the wall (s) and up (y).
 const CLOSET = { s0: opening('closet_opening').x[0], s1: opening('closet_opening').x[1], y0: opening('closet_opening').y[0], y1: opening('closet_opening').y[1] };
@@ -51,7 +55,7 @@ function Wall({ axis, fixed, start, end, opening: o }) {
   });
 }
 
-export default function RoomModel() {
+export default function RoomModel({ zone, lights }) {
   // Floor: shape in (x, -z) and rotated flat, so world z matches the JSON z.
   const floorShape = useMemo(() => {
     const s = new THREE.Shape();
@@ -68,14 +72,22 @@ export default function RoomModel() {
   const panelLen = Math.hypot(dx, dz);
   const panelAngle = Math.atan2(dz, dx);
 
-  const sw = room.fixtures[0];
+  const sw = fixture('switchboard');
+  const fan = fixture('ceiling_fan');
+  const tube = fixture('tube_light');
+  const floorPhoto = PHOTO_TEXTURES.floor;
+  const occupied = zone !== 'away';
   const floorTex = useMemo(tiles, []);
 
   return (
     <group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <shapeGeometry args={[floorShape]} />
-        <meshStandardMaterial color="#ffffff" map={floorTex} roughness={0.6} />
+        {floorPhoto ? (
+          <PhotoMaterial url={floorPhoto.url} repeat={floorPhoto.repeat} roughness={0.6} />
+        ) : (
+          <meshStandardMaterial color="#ffffff" map={floorTex} roughness={0.6} />
+        )}
       </mesh>
 
       {/* Walls, following the floor outline */}
@@ -92,9 +104,17 @@ export default function RoomModel() {
       <Window x0={WINDOW.s0} x1={WINDOW.s1} y0={WINDOW.y0} y1={WINDOW.y1} />
       <Switchboard pos={sw.pos} />
 
+      {/* Fan runs while someone is in the room; the tube light follows the Lights stat */}
+      {fan && <CeilingFan pos={fan.pos} spinning={occupied} />}
+      {tube && (
+        <group position={tube.pos} rotation={[0, Math.PI / 2, 0]}>
+          <TubeLight pos={[0, 0, 0]} on={lights} />
+        </group>
+      )}
+
       {/* Furniture and objects (detailed models, placed from room.json) */}
       {room.objects.map((o) => (
-        <FurniturePiece key={o.id} o={o} />
+        <FurniturePiece key={o.id} o={o} zone={zone} />
       ))}
 
       {/* Uncertain tall panel (likely an open door leaf) */}

@@ -20,6 +20,26 @@ npm run build
 - Room, walls, openings and furniture: `src/data/room.json` (metres; origin at the back-left floor corner, X right, Y up, Z toward the window wall). The room is drawn from this file in `src/scene/RoomModel.jsx`.
 - Furniture models (wardrobe, counter, table, chairs, mattress, door, window, closet and the rest): `src/scene/Furniture.jsx`. Change an object's `center` in `room.json` and its model moves with it. An id with no model is drawn as a plain box.
 - Floor tiles, granite, marble, curtain and other textures: `src/scene/textures.js`.
+- Ceiling fan and tube light: `fixtures` in `room.json` (both marked `estimated`, since the scan missed the ceiling; move them to where yours are). The fan spins while the room is occupied and the tube light follows the Lights stat.
+
+## Add real models and photo textures
+
+1. **3D models:** put `.glb` files in `public/models/` (free sources: Poly Haven, Kenney Furniture Kit, Quaternius, or downloadable CC models on Sketchfab). In `src/scene/assets.js`, map an object id to the file:
+   ```js
+   export const MODELS = {
+     wardrobe: { url: '/models/wardrobe.glb' },
+     table_chair: { url: '/models/chair.glb', rotY: Math.PI },
+   };
+   ```
+   The model is scaled to fill that object's box in `room.json`. Use `rotY` if it faces the wrong way.
+2. **Photos of your own things:** take straight-on photos (floor tile, bedsheet, curtain, counter top, door), crop them square, keep them under 1024 px, and put them in `public/textures/`. In `src/scene/assets.js`:
+   ```js
+   export const PHOTO_TEXTURES = {
+     floor: { url: '/textures/floor.jpg', repeat: [1 / 0.6, 1 / 0.6] },
+     curtain: { url: '/textures/curtain.jpg', repeat: [1, 1] },
+   };
+   ```
+   Surfaces: `floor`, `counter_top`, `backsplash`, `curtain`, `quilt`, `cushion`, `door_mat`, `door`.
 - Zone positions (bed, desk, wardrobe, door): `ZONES` in `src/sim/roomDay.js`.
 - The sample day: `SCHEDULE` in `src/sim/roomDay.js`.
 - Wall transparency: `WALL_OPACITY` in `src/scene/RoomModel.jsx`.

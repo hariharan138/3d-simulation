@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Html, OrbitControls } from '@react-three/drei';
+import { ContactShadows, Environment, Html, Lightformer, OrbitControls } from '@react-three/drei';
 import { ZONES } from '../sim/roomDay.js';
 import RoomModel from './RoomModel.jsx';
 
@@ -59,7 +59,18 @@ function Occupant({ zone }) {
   );
 }
 
-export default function RoomScene({ zone, cameraMode }) {
+// Soft studio-style reflections built in code, so nothing is downloaded at runtime.
+function RoomEnvironment() {
+  return (
+    <Environment resolution={256} frames={1}>
+      <Lightformer intensity={1.2} position={[0, 5, 0]} rotation-x={Math.PI / 2} scale={[10, 10, 1]} color="#fff6ea" />
+      <Lightformer intensity={0.8} position={[0, 2, 6]} scale={[6, 3, 1]} color="#e6f1ff" />
+      <Lightformer intensity={0.4} position={[-6, 2, 0]} rotation-y={Math.PI / 2} scale={[6, 3, 1]} color="#ffffff" />
+    </Environment>
+  );
+}
+
+export default function RoomScene({ zone, cameraMode, lights }) {
   return (
     <>
       <CameraRig mode={cameraMode} />
@@ -70,10 +81,14 @@ export default function RoomScene({ zone, cameraMode }) {
         maxDistance={25}
       />
       <color attach="background" args={['#f5f2ec']} />
-      <ambientLight intensity={0.8} />
+      <ambientLight intensity={lights ? 0.45 : 0.6} />
+      <RoomEnvironment />
       <directionalLight position={[5, 8, 4]} intensity={1} castShadow shadow-mapSize={[2048, 2048]} />
 
-      <RoomModel />
+      <Suspense fallback={null}>
+        <RoomModel zone={zone} lights={lights} />
+      </Suspense>
+      <ContactShadows position={[2.07, 0.003, 2.05]} scale={5} resolution={512} opacity={0.45} blur={2.2} far={1.2} />
 
       {Object.entries(ZONES)
         .filter(([, z]) => z.pos)

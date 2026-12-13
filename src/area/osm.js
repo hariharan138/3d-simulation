@@ -1,7 +1,23 @@
 // Loads buildings, roads, parks, water and trees around a point from OpenStreetMap (Overpass API)
 // and projects them to local metres: x = east, z = south (so north is -z), origin at the centre.
 
-const ENDPOINTS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+// Public Overpass servers, tried in order. Each can be busy or rate-limited at times.
+const ENDPOINTS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+];
+
+// Overpass reports errors (busy, rate limit, timeout) as an XML/HTML page, sometimes with status 200.
+function serverError(text, status) {
+  const msg =
+    text.match(/<strong[^>]*>\s*Error\s*<\/strong>\s*:?\s*([^<]+)/i)?.[1] ||
+    text.match(/<remark>\s*([^<]+)/i)?.[1] ||
+    text.match(/<title>\s*([^<]+)/i)?.[1] ||
+    `status ${status}`;
+  return new Error(`Map server busy or refused the request (${msg.trim().slice(0, 140)})`);
+}
 
 export function projector({ lat, lng }) {
   const kx = 111320 * Math.cos((lat * Math.PI) / 180);
@@ -11,7 +27,7 @@ export function projector({ lat, lng }) {
 
 function query({ lat, lng }, r) {
   const a = `(around:${r},${lat},${lng})`;
-  return `[out:json][timeout:25];
+  return `[out:json][timeout:60];
 (
   way["building"]${a};
   relation["building"]${a};
@@ -107,8 +123,10 @@ export async function loadArea(center, radius, { signal } = {}) {
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         signal,
       });
-      if (!res.ok) throw new Error(`OpenStreetMap server said ${res.status}`);
-      const json = await res.json();
+      const text = await res.text();
+      if (!res.ok || !text.trimStart().startsWith('{')) throw serverError(text, res.status);
+      const json = JSON.parse(text);
+      if (json.remark && !json.elements?.length) throw new Error(`Map server: ${json.remark.slice(0, 140)}`);
       try {
         localStorage.setItem(cacheKey(center, radius), JSON.stringify(json));
       } catch {
@@ -120,7 +138,9 @@ export async function loadArea(center, radius, { signal } = {}) {
       lastErr = e;
     }
   }
-  throw lastErr ?? new Error('Could not reach OpenStreetMap');
+  throw new Error(
+    `Couldn't load the map from any OpenStreetMap server. ${lastErr?.message ?? ''} Wait a minute and press Try again.`.trim(),
+  );
 }
 
 export function centroid(points) {

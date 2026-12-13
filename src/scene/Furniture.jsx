@@ -469,18 +469,31 @@ export function FurniturePiece({ o, zone }) {
 }
 
 // ---------- door, closet opening, window, switchboard ----------
-export function Door({ z0, z1, h }) {
+// Main door, drawn in the wall's own frame: the wall runs along s at z = 0, the room is on +z.
+// RoomModel places and turns it onto the right wall. Clothes hang on hooks on the room side.
+export function Door({ s0, s1, h }) {
+  const clothes = [
+    [0.15, '#5a7fa8', 1.0],
+    [0.28, '#222428', 1.15],
+    [0.41, '#8db1d1', 0.95],
+    [0.54, '#8a2633', 1.25],
+  ];
   return (
     <>
       {/* frame */}
-      <B r={[4.08, 4.22, 0, h + 0.06, z0 - 0.06, z0]} c={FRAME} rough={0.6} />
-      <B r={[4.08, 4.22, 0, h + 0.06, z1, z1 + 0.06]} c={FRAME} rough={0.6} />
-      <B r={[4.08, 4.22, h, h + 0.06, z0 - 0.06, z1 + 0.06]} c={FRAME} rough={0.6} />
+      <B r={[s0 - 0.06, s0, 0, h + 0.06, -0.07, 0.07]} c={FRAME} rough={0.6} />
+      <B r={[s1, s1 + 0.06, 0, h + 0.06, -0.07, 0.07]} c={FRAME} rough={0.6} />
+      <B r={[s0 - 0.06, s1 + 0.06, h, h + 0.06, -0.07, 0.07]} c={FRAME} rough={0.6} />
       {/* closed leaf with two panels and a handle */}
-      <B r={[4.17, 4.21, 0, h, z0, z1]} c="#6b3d24" rough={0.55} surface="door" />
-      <B r={[4.165, 4.17, 0.3, 0.9, z0 + 0.08, z1 - 0.08]} c="#7a4a2e" rough={0.5} />
-      <B r={[4.165, 4.17, 1.05, h - 0.15, z0 + 0.08, z1 - 0.08]} c="#7a4a2e" rough={0.5} />
-      <B r={[4.13, 4.165, h / 2 - 0.02, h / 2 + 0.02, z1 - 0.13, z1 - 0.05]} {...STEEL} c={STEEL.color} />
+      <B r={[s0, s1, 0, h, -0.06, -0.02]} c="#6b3d24" rough={0.55} surface="door" />
+      <B r={[s0 + 0.08, s1 - 0.08, 0.3, 0.9, -0.02, -0.015]} c="#7a4a2e" rough={0.5} />
+      <B r={[s0 + 0.08, s1 - 0.08, 1.05, h - 0.15, -0.02, -0.015]} c="#7a4a2e" rough={0.5} />
+      <B r={[s1 - 0.13, s1 - 0.05, h / 2 - 0.02, h / 2 + 0.02, -0.015, 0.02]} {...STEEL} c={STEEL.color} />
+      {/* hook rail and clothes on the room side */}
+      <B r={[s0 + 0.08, s0 + 0.62, 1.88, 1.9, -0.015, 0.015]} {...STEEL} c={STEEL.color} />
+      {clothes.map(([ds, c, y0]) => (
+        <B key={ds} r={[s0 + ds - 0.055, s0 + ds + 0.055, y0, 1.87, -0.01, 0.06]} c={c} rough={1} />
+      ))}
     </>
   );
 }

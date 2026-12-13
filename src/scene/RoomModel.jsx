@@ -18,9 +18,11 @@ const opening = (id) => room.openings.find((o) => o.id === id);
 const fixture = (id) => room.fixtures.find((f) => f.id === id);
 
 // Opening rectangles, along the wall (s) and up (y).
-const WASHROOM_DOOR = { s0: opening('washroom_door').x[0], s1: opening('washroom_door').x[1], y0: opening('washroom_door').y[0], y1: opening('washroom_door').y[1] };
+// Main door on the notch wall (along X); washroom door on the right wall (along Z).
+const DOOR = { s0: opening('door').x[0], s1: opening('door').x[1], y0: opening('door').y[0], y1: opening('door').y[1] };
+const WASHROOM_DOOR = { s0: opening('washroom_door').z[0], s1: opening('washroom_door').z[1], y0: opening('washroom_door').y[0], y1: opening('washroom_door').y[1] };
 const WR = room.washroom;
-const DOOR = { s0: opening('door').z[0], s1: opening('door').z[1], y0: opening('door').y[0], y1: opening('door').y[1] };
+const RIGHT_X = 4.15;
 const WINDOW = { s0: opening('window').x[0], s1: opening('window').x[1], y0: opening('window').y[0], y1: opening('window').y[1] };
 
 function Box({ size, position, color, rotationY = 0, opacity = 1 }) {
@@ -96,23 +98,38 @@ export default function RoomModel({ zone, lights }) {
       {/* Walls, following the floor outline */}
       <Wall axis="x" fixed={0} start={0} end={2.75} />
       <Wall axis="z" fixed={2.75} start={0} end={1.0} />
-      <Wall axis="x" fixed={1.0} start={2.75} end={4.15} opening={WASHROOM_DOOR} />
-      <Wall axis="z" fixed={4.15} start={1.0} end={4.1} opening={DOOR} />
+      <Wall axis="x" fixed={1.0} start={2.75} end={4.15} opening={DOOR} />
+      <Wall axis="z" fixed={4.15} start={1.0} end={4.1} opening={WASHROOM_DOOR} />
       <Wall axis="x" fixed={4.1} start={0} end={4.15} opening={WINDOW} />
       <Wall axis="z" fixed={0} start={0} end={4.1} />
 
-      {/* Washroom walls (behind the notch): back, right, and the left side past the room's back wall */}
+      {/* Washroom walls behind the right wall: two sides and the far wall */}
       {WR && (
         <>
-          <Wall axis="x" fixed={WR.z[0]} start={WR.x[0]} end={WR.x[1]} />
-          <Wall axis="z" fixed={WR.x[1]} start={WR.z[0]} end={1.0} />
-          {WR.z[0] < 0 && <Wall axis="z" fixed={WR.x[0]} start={WR.z[0]} end={0} />}
+          <Wall axis="x" fixed={WR.along_z[0]} start={RIGHT_X} end={RIGHT_X + WR.depth} />
+          <Wall axis="x" fixed={WR.along_z[1]} start={RIGHT_X} end={RIGHT_X + WR.depth} />
+          <Wall axis="z" fixed={RIGHT_X + WR.depth} start={WR.along_z[0]} end={WR.along_z[1]} />
         </>
       )}
 
       {/* Door, washroom, window and switchboards */}
-      <Door z0={DOOR.s0} z1={DOOR.s1} h={DOOR.y1} />
-      {WR && <Washroom zone={zone} h={WASHROOM_DOOR.y1} doorX={[WASHROOM_DOOR.s0, WASHROOM_DOOR.s1]} />}
+      {/* Main door on the notch wall (its frame: s = x, room on +z) */}
+      <group position={[0, 0, 1.0]}>
+        <Door s0={DOOR.s0} s1={DOOR.s1} h={DOOR.y1} />
+      </group>
+      {/* Washroom behind the right wall (its frame: s = z, room on +z, turned onto X = 4.15) */}
+      {WR && (
+        <group position={[RIGHT_X, 0, 0]} rotation={[0, -Math.PI / 2, 0]}>
+          <Washroom
+            along={WR.along_z}
+            depth={WR.depth}
+            door={[WASHROOM_DOOR.s0, WASHROOM_DOOR.s1]}
+            h={WASHROOM_DOOR.y1}
+            drop={WR.floor_drop}
+            zone={zone}
+          />
+        </group>
+      )}
       <Window x0={WINDOW.s0} x1={WINDOW.s1} y0={WINDOW.y0} y1={WINDOW.y1} />
       <Switchboard pos={sw.pos} />
       {sw2 && <Switchboard pos={sw2.pos} facing="-x" />}

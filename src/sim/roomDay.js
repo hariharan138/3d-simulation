@@ -4,8 +4,8 @@ export const ZONES = {
   bed: { label: 'Bed', pos: [1.875, 0, 0.825] }, // floor mattress
   desk: { label: 'Desk', pos: [1.95, 0, 3.35] }, // study table, chair side
   wardrobe: { label: 'Wardrobe', pos: [0.6, 0, 0.9] }, // in front of the wardrobe
-  door: { label: 'Door', pos: [3.9, 0, 2.2] }, // inside the door
-  washroom: { label: 'Washroom', pos: [3.25, 0, 0.35] }, // inside the washroom
+  door: { label: 'Door', pos: [3.6, 0, 1.4] }, // inside the main door (notch wall)
+  washroom: { label: 'Washroom', pos: [4.75, 0, 1.6] }, // inside the washroom (behind the right wall)
   away: { label: 'Away', pos: null },
 };
 

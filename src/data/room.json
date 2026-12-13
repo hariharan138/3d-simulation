@@ -30,7 +30,7 @@
  "ceiling_height": 3.0,
  "openings": [
   {
-   "id": "door",
+   "id": "washroom_door",
    "wall": "right (X=4.15)",
    "z": [
     1.82,
@@ -39,10 +39,11 @@
    "y": [
     0,
     2.0
-   ]
+   ],
+   "note": "brown wooden door; opens into the washroom"
   },
   {
-   "id": "washroom_door",
+   "id": "door",
    "wall": "notch (Z=1.0)",
    "x": [
     3.25,
@@ -52,7 +53,7 @@
     0,
     2.0
    ],
-   "note": "washroom entrance; door opens inward, clothes hang on it"
+   "note": "main entrance; clothes hang on its hooks"
   },
   {
    "id": "window",
@@ -396,16 +397,14 @@
  ],
  "uncertain": [],
  "washroom": {
-  "x": [
-   2.75,
-   4.15
+  "wall": "right (X=4.15)",
+  "along_z": [
+   1.0,
+   2.65
   ],
-  "z": [
-   -0.5,
-   1.0
-  ],
+  "depth": 1.5,
   "floor_drop": 0.02,
   "estimated": true,
-  "note": "behind the notch wall; depth beyond the scan is a guess, change z[0] to your real size"
+  "note": "behind the right wall; size is a guess (not in the scan), change along_z and depth to your real size"
  }
 }

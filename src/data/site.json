@@ -1,0 +1,12 @@
+{
+ "name": "Raykar House",
+ "note": "Default centre is an approximate point in Kathriguppe, Banashankari 3rd Stage, not the exact building. In the Area view, paste your building's coordinates and click your building; that choice is saved in your browser only. Copy it here only if you're fine with it being public.",
+ "center": { "lat": 12.924134, "lng": 77.551152 },
+ "radius": 200,
+ "floors": 6,
+ "myFloor": 5,
+ "floorHeight": 3.15,
+ "buildingId": null,
+ "customSize": [12, 18],
+ "room": { "offset": [0, 0], "rotation": 0 }
+}

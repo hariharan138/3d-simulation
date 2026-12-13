@@ -32,7 +32,7 @@ Switch to **Building and area** (bottom-left). It loads the real buildings, road
 2. Click your building on the map. It becomes see-through, with a slab per floor and your floor highlighted. If it isn't on OpenStreetMap, press **My building isn't on the map** to place a 12 × 18 m footprint at those coordinates.
 3. Set **Floors** and **My floor** (ground = 0; 6 floors means floor 5 is the top). Use the arrows and ⟳ to move and turn the room to where it really is, then **Go to my room**.
 
-Your location and building are saved in your browser only, not in the repo. **Copy settings** gives you the JSON for `src/data/site.json` if you want it in the code (the repo is public, so only do that if you're fine with the location being public). Buildings without height data on OpenStreetMap get an estimated G+1 to G+3 height. Map data © OpenStreetMap contributors.
+Your location and building are saved in your browser only, not in the repo. **Copy settings** gives you the JSON for `src/data/site.json` if you want it in the code (the repo is public, so only do that if you're fine with the location being public). OpenStreetMap often has the roads here but few of the houses, so empty lots along each street are filled with typical houses (2 to 4 floors, painted walls, roof water tanks); untick **Fill in houses missing from the map** to see only map data. Buildings without height data get an estimated G+1 to G+3 height. If no map server can be reached, sample streets are shown and the panel says so. Map data © OpenStreetMap contributors.
 
 ## Add real models and photo textures
 

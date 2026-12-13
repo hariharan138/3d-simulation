@@ -7,6 +7,37 @@ import { centroid } from './osm.js';
 // Room footprint centre in room.json coordinates (the room is 4.15 x 4.1 m).
 const ROOM_CENTER = [2.07, 2.05];
 
+const WALLS = ['#efe6d2', '#f3e3b5', '#e9d3c5', '#d9e4e8', '#f4f1ea', '#e7d9b9', '#dfe8d2', '#f0d9c9'];
+const pickColor = (id) => {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+  return WALLS[h % WALLS.length];
+};
+
+// Wall texture: one 3.2 m floor x 3.2 m bay with a window; white so the wall colour shows through.
+// Extruded and hand-built walls both use UVs in metres, so repeat = 1 / 3.2.
+let windowTex;
+function windows() {
+  if (windowTex) return windowTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, 64, 64);
+  g.fillStyle = '#5c6670';
+  g.fillRect(18, 22, 28, 22);
+  g.fillStyle = '#d8d2c6';
+  g.fillRect(16, 44, 32, 3);
+  g.fillStyle = 'rgba(0,0,0,0.08)';
+  g.fillRect(0, 62, 64, 2);
+  windowTex = new THREE.CanvasTexture(c);
+  windowTex.wrapS = windowTex.wrapT = THREE.RepeatWrapping;
+  windowTex.repeat.set(1 / 3.2, 1 / 3.2);
+  windowTex.colorSpace = THREE.SRGBColorSpace;
+  windowTex.anisotropy = 4;
+  return windowTex;
+}
+
 function shapeOf(points) {
   const s = new THREE.Shape();
   points.forEach(([x, z], i) => (i === 0 ? s.moveTo(x, -z) : s.lineTo(x, -z)));
@@ -51,7 +82,7 @@ function Building({ b, pickMode, onPick }) {
     () => new THREE.ExtrudeGeometry(shapeOf(b.points), { depth: b.height, bevelEnabled: false }),
     [b],
   );
-  const color = b.estimated ? '#e4ddd0' : '#d8cfc0';
+  const wall = useMemo(() => pickColor(b.id), [b.id]);
   return (
     <mesh
       geometry={geo}
@@ -66,8 +97,83 @@ function Building({ b, pickMode, onPick }) {
       onPointerOver={(e) => pickMode && (e.stopPropagation(), (document.body.style.cursor = 'pointer'))}
       onPointerOut={() => (document.body.style.cursor = '')}
     >
-      <meshStandardMaterial color={color} roughness={0.9} />
+      <meshStandardMaterial attach="material-0" color="#cfc9bf" roughness={0.95} />
+      <meshStandardMaterial attach="material-1" color={wall} map={windows()} roughness={0.9} />
     </mesh>
+  );
+}
+
+// Houses filled in along the streets: all walls in one mesh and all roofs in another (fast),
+// with per-house colours, windows, and a black water tank on most roofs.
+function GeneratedHouses({ houses, pickMode, onPick }) {
+  const { walls, roofs, faceToHouse, tanks } = useMemo(() => {
+    const wp = [], wu = [], wc = [], rp = [], rc = [], f2h = [], tk = [];
+    const col = new THREE.Color();
+    houses.forEach((h, hi) => {
+      col.set(h.color);
+      const H = h.height;
+      const pts = h.points;
+      for (let i = 0; i < 4; i++) {
+        const [x0, z0] = pts[i];
+        const [x1, z1] = pts[(i + 1) % 4];
+        const L = Math.hypot(x1 - x0, z1 - z0);
+        // two triangles, outward-facing (corners run clockwise seen from above)
+        wp.push(x0, 0, z0, x1, 0, z1, x1, H, z1, x0, 0, z0, x1, H, z1, x0, H, z0);
+        wu.push(0, 0, L, 0, L, H, 0, 0, L, H, 0, H);
+        for (let k = 0; k < 6; k++) wc.push(col.r, col.g, col.b);
+        f2h.push(hi, hi);
+      }
+      const [a, b, c, d] = pts;
+      rp.push(a[0], H, a[1], c[0], H, c[1], b[0], H, b[1], a[0], H, a[1], d[0], H, d[1], c[0], H, c[1]);
+      const shade = 0.78 + ((hi * 37) % 10) / 60;
+      for (let k = 0; k < 6; k++) rc.push(shade, shade * 0.97, shade * 0.93);
+      if (h.tank) tk.push([h.center[0] + Math.cos(h.angle) * h.size[0] * 0.25, H, h.center[1] + Math.sin(h.angle) * h.size[0] * 0.25]);
+    });
+    const walls = new THREE.BufferGeometry();
+    walls.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3));
+    walls.setAttribute('uv', new THREE.Float32BufferAttribute(wu, 2));
+    walls.setAttribute('color', new THREE.Float32BufferAttribute(wc, 3));
+    walls.computeVertexNormals();
+    const roofs = new THREE.BufferGeometry();
+    roofs.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3));
+    roofs.setAttribute('color', new THREE.Float32BufferAttribute(rc, 3));
+    roofs.computeVertexNormals();
+    return { walls, roofs, faceToHouse: f2h, tanks: tk };
+  }, [houses]);
+
+  const tankRef = useRef();
+  useEffect(() => {
+    if (!tankRef.current) return;
+    const m = new THREE.Matrix4();
+    tanks.forEach(([x, y, z], i) => {
+      m.makeTranslation(x, y + 0.75, z);
+      tankRef.current.setMatrixAt(i, m);
+    });
+    tankRef.current.instanceMatrix.needsUpdate = true;
+  }, [tanks]);
+
+  const click = (e) => {
+    if (!pickMode) return;
+    e.stopPropagation();
+    const hi = faceToHouse[e.faceIndex];
+    if (hi !== undefined) onPick(houses[hi].id);
+  };
+
+  return (
+    <>
+      <mesh geometry={walls} castShadow receiveShadow onClick={click}>
+        <meshStandardMaterial vertexColors map={windows()} roughness={0.9} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh geometry={roofs} castShadow receiveShadow>
+        <meshStandardMaterial vertexColors roughness={0.95} side={THREE.DoubleSide} />
+      </mesh>
+      {tanks.length > 0 && (
+        <instancedMesh ref={tankRef} args={[undefined, undefined, tanks.length]} castShadow>
+          <cylinderGeometry args={[0.65, 0.65, 1.5, 14]} />
+          <meshStandardMaterial color="#1d1f22" roughness={0.6} />
+        </instancedMesh>
+      )}
+    </>
   );
 }
 
@@ -118,20 +224,31 @@ function MyBuilding({ b, site, zone, lights }) {
 
 function Trees({ points }) {
   const ref = useRef();
+  const trunks = useRef();
   useEffect(() => {
+    if (!ref.current || !trunks.current) return;
     const m = new THREE.Matrix4();
     points.forEach(([x, z], i) => {
-      m.compose(new THREE.Vector3(x, 4, z), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1));
+      m.makeTranslation(x, 4.4, z);
       ref.current.setMatrixAt(i, m);
+      m.makeTranslation(x, 1.5, z);
+      trunks.current.setMatrixAt(i, m);
     });
     ref.current.instanceMatrix.needsUpdate = true;
+    trunks.current.instanceMatrix.needsUpdate = true;
   }, [points]);
   if (!points.length) return null;
   return (
-    <instancedMesh ref={ref} args={[undefined, undefined, points.length]} castShadow>
-      <sphereGeometry args={[2.6, 10, 8]} />
-      <meshStandardMaterial color="#5f8f4e" roughness={1} />
-    </instancedMesh>
+    <>
+      <instancedMesh ref={ref} args={[undefined, undefined, points.length]} castShadow>
+        <sphereGeometry args={[2.6, 10, 8]} />
+        <meshStandardMaterial color="#5f8f4e" roughness={1} />
+      </instancedMesh>
+      <instancedMesh ref={trunks} args={[undefined, undefined, points.length]} castShadow>
+        <cylinderGeometry args={[0.18, 0.25, 3, 6]} />
+        <meshStandardMaterial color="#6b4f3a" roughness={1} />
+      </instancedMesh>
+    </>
   );
 }
 
@@ -144,20 +261,35 @@ function Roads({ roads }) {
         id: r.id,
         color: ROAD_COLOR[r.kind] ?? '#56565c',
         geo: ribbon(r.points, r.width, r.width > 5 ? 0.04 : 0.05),
+        kerb: r.width > 5 ? ribbon(r.points, r.width + 3, 0.02) : null,
       })),
     [roads],
   );
   return geos.map((g) => (
-    <mesh key={g.id} geometry={g.geo} receiveShadow>
-      <meshStandardMaterial color={g.color} roughness={0.95} side={THREE.DoubleSide} />
-    </mesh>
+    <group key={g.id}>
+      {g.kerb && (
+        <mesh geometry={g.kerb} receiveShadow>
+          <meshStandardMaterial color="#b8b0a2" roughness={1} side={THREE.DoubleSide} />
+        </mesh>
+      )}
+      <mesh geometry={g.geo} receiveShadow>
+        <meshStandardMaterial color={g.color} roughness={0.95} side={THREE.DoubleSide} />
+      </mesh>
+    </group>
   ));
 }
 
 export default function AreaScene({ area, site, pickMode, onPick, zone, lights, focus }) {
   const controls = useRef();
   const mine = area?.buildings.find((b) => b.id === site.buildingId);
-  const others = useMemo(() => (area ? area.buildings.filter((b) => b.id !== site.buildingId) : []), [area, site.buildingId]);
+  const others = useMemo(
+    () => (area ? area.buildings.filter((b) => b.id !== site.buildingId && !b.generated) : []),
+    [area, site.buildingId],
+  );
+  const generated = useMemo(
+    () => (area ? area.buildings.filter((b) => b.id !== site.buildingId && b.generated) : []),
+    [area, site.buildingId],
+  );
 
   // Point the camera at your building (or at the centre) when it changes, or when asked.
   useEffect(() => {
@@ -197,6 +329,8 @@ export default function AreaScene({ area, site, pickMode, onPick, zone, lights, 
         shadow-camera-top={r * 1.3}
         shadow-camera-bottom={-r * 1.3}
         shadow-camera-far={800}
+        shadow-bias={-0.0005}
+        shadow-normalBias={0.35}
       />
 
       {/* ground */}
@@ -217,6 +351,7 @@ export default function AreaScene({ area, site, pickMode, onPick, zone, lights, 
           {others.map((b) => (
             <Building key={b.id} b={b} pickMode={pickMode} onPick={onPick} />
           ))}
+          {generated.length > 0 && <GeneratedHouses houses={generated} pickMode={pickMode} onPick={onPick} />}
           <Trees points={area.trees} />
           {mine && <MyBuilding b={mine} site={site} zone={zone} lights={lights} />}
           {/* north marker */}

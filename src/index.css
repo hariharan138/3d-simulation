@@ -371,3 +371,16 @@ button {
     max-height: 40vh;
   }
 }
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.check input {
+  flex: none !important;
+  width: 18px;
+  height: 18px;
+}

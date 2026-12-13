@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import AreaScene from './AreaScene.jsx';
 import { loadArea } from './osm.js';
+import { fillHouses, sampleArea } from './fill.js';
 import { useSite } from './useSite.js';
 
 // Accepts "12.9241, 77.5512" or a Google Maps link containing @lat,lng or ?q=lat,lng.
@@ -12,7 +13,7 @@ function parseLatLng(text) {
 
 export default function AreaView({ zone, lights }) {
   const { site, update, reset } = useSite();
-  const [area, setArea] = useState(null);
+  const [raw, setRaw] = useState(null); // what OpenStreetMap returned (or the sample streets)
   const [status, setStatus] = useState('Loading the map…');
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
@@ -27,17 +28,27 @@ export default function AreaView({ zone, lights }) {
     setStatus('Loading the map from OpenStreetMap…');
     loadArea(site.center, site.radius, { signal: ctl.signal })
       .then((a) => {
-        setArea(a);
-        setStatus(`${a.buildings.length} buildings, ${a.roads.length} roads, ${a.trees.length} trees`);
+        setRaw(a);
+        setStatus(`From OpenStreetMap: ${a.buildings.length} buildings, ${a.roads.length} roads, ${a.trees.length} trees.`);
       })
       .catch((e) => {
         if (e.name === 'AbortError') return;
-        setArea(null);
+        // Show sample streets so the view is never empty; say clearly that it isn't the real map.
+        setRaw(sampleArea(site.radius));
         setStatus('');
-        setError(e.message || 'Could not load the map');
+        setError(`${e.message || 'Could not load the map.'} Showing sample streets for now, not your real area.`);
       });
     return () => ctl.abort();
   }, [site.center.lat, site.center.lng, site.radius, reload]);
+
+  // Fill empty lots along the streets with typical houses (OpenStreetMap often lacks them here).
+  const fill = site.fillHouses !== false;
+  const area = useMemo(() => {
+    if (!raw) return null;
+    if (!fill) return raw;
+    const extra = fillHouses(raw, site.radius, `${site.center.lat},${site.center.lng}`);
+    return { ...raw, buildings: [...raw.buildings, ...extra], filled: extra.length };
+  }, [raw, fill, site.radius, site.center.lat, site.center.lng]);
 
   // If your building isn't on OpenStreetMap, a plain footprint is placed at the coordinates you entered.
   const [cw, cd] = site.customSize ?? [12, 18];
@@ -99,6 +110,13 @@ export default function AreaView({ zone, lights }) {
       <div className="area-panel">
         <h3>{site.name}</h3>
         <p className="muted small">{error ? <span className="err">{error}</span> : status}</p>
+        {area?.filled > 0 && (
+          <p className="muted small">Added {area.filled} houses along the streets where the map has none (estimated).</p>
+        )}
+        <label className="check">
+          <input type="checkbox" checked={fill} onChange={(e) => update({ fillHouses: e.target.checked })} />
+          Fill in houses missing from the map
+        </label>
         {error && (
           <button className="btn" onClick={() => setReload((n) => n + 1)}>
             Try again

@@ -1,8 +1,9 @@
-// Room dimensions in metres: 4 m wide (x), 3 m deep (z), 2.8 m high (y).
-// Edit these values and the furniture positions to match your real room.
-const W = 4;
-const D = 3;
-const H = 2.8;
+// Room dimensions in metres, estimated from the Scaniverse scan bounds
+// (public/room.glb): 4.6 m wide (x), 4.8 m deep (z), 3.3 m high (y).
+// Furniture positions are still placeholders; adjust them to your room.
+const W = 4.6;
+const D = 4.8;
+const H = 3.3;
 const WALL_T = 0.1;
 
 function Box({ size, position, color, castShadow = true, receiveShadow = true }) {

@@ -313,7 +313,7 @@ export default function AreaView({ zone, lights }) {
 
         {mine && (
           <>
-            <div className="label">Move the room inside the building</div>
+            <div className="label">Move the room inside the building (it lines up with the walls by itself)</div>
             <div className="nudge">
               <span />
               <button className="btn" onClick={() => nudge(0, -0.5)} aria-label="Move north">↑</button>
@@ -328,6 +328,9 @@ export default function AreaView({ zone, lights }) {
             <div className="row">
               <button className={`btn ${focus === 'room' ? 'on' : ''}`} onClick={() => setFocus('room')}>
                 Go to my room
+              </button>
+              <button className={`btn ${focus === 'straight' ? 'on' : ''}`} onClick={() => setFocus('straight')}>
+                Straight view
               </button>
               <button className={`btn ${focus === 'building' ? 'on' : ''}`} onClick={() => setFocus('building')}>
                 Whole area

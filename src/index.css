@@ -562,3 +562,7 @@ button {
   padding: 5px 8px;
   font-size: 13px;
 }
+
+.area-panel .row {
+  flex-wrap: wrap;
+}

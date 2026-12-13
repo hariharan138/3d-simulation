@@ -39,6 +39,38 @@ function windows() {
   return windowTex;
 }
 
+// Direction of a footprint's longest wall (radians, in the x/z plane), so the room can sit square to it.
+export function buildingAngle(points) {
+  let best = 0;
+  let ang = 0;
+  for (let i = 0; i < points.length; i++) {
+    const [x0, z0] = points[i];
+    const [x1, z1] = points[(i + 1) % points.length];
+    const L = Math.hypot(x1 - x0, z1 - z0);
+    if (L > best) {
+      best = L;
+      ang = Math.atan2(z1 - z0, x1 - x0);
+    }
+  }
+  // keep it within ±45° so "no extra turn" stays close to the room's own north
+  while (ang > Math.PI / 4) ang -= Math.PI / 2;
+  while (ang < -Math.PI / 4) ang += Math.PI / 2;
+  return ang;
+}
+
+// Where the room sits and which way it faces, in the area's coordinates.
+export function roomPose(b, site) {
+  const [cx, cz] = centroid(b.points);
+  const a = buildingAngle(b.points);
+  return {
+    x: cx + site.room.offset[0],
+    z: cz + site.room.offset[1],
+    y: site.myFloor * site.floorHeight,
+    rotY: -a + (site.room.rotation * Math.PI) / 180, // local +X runs along the building's longest wall
+    a,
+  };
+}
+
 function shapeOf(points) {
   const s = new THREE.Shape();
   points.forEach(([x, z], i) => (i === 0 ? s.moveTo(x, -z) : s.lineTo(x, -z)));
@@ -206,8 +238,7 @@ function MyBuilding({ b, site, zone, lights, outlineOnly }) {
   const edges = useMemo(() => new THREE.EdgesGeometry(shell, 30), [shell]);
   const slab = useMemo(() => new THREE.ExtrudeGeometry(shape, { depth: 0.15, bevelEnabled: false }), [shape]);
   const [cx, cz] = centroid(b.points);
-  const [ox, oz] = site.room.offset;
-  const roomY = myFloor * fh;
+  const pose = roomPose(b, site);
 
   return (
     <group>
@@ -229,7 +260,8 @@ function MyBuilding({ b, site, zone, lights, outlineOnly }) {
           />
         </mesh>
       ))}
-      <group position={[cx + ox, roomY, cz + oz]} rotation={[0, (site.room.rotation * Math.PI) / 180, 0]}>
+      {/* the room, turned square to the building's walls */}
+      <group position={[pose.x, pose.y, pose.z]} rotation={[0, pose.rotY, 0]}>
         <group position={[-ROOM_CENTER[0], 0, -ROOM_CENTER[1]]}>
           <RoomModel zone={zone} lights={lights} />
         </group>
@@ -529,10 +561,17 @@ export default function AreaScene({
     if (!c) return;
     const cam = c.object;
     if (mine && focus === 'room') {
-      const [cx, cz] = centroid(mine.points);
-      const y = site.myFloor * site.floorHeight;
-      c.target.set(cx + site.room.offset[0], y + 1, cz + site.room.offset[1]);
-      cam.position.set(cx + 14, y + 12, cz + 16);
+      const p = roomPose(mine, site);
+      c.target.set(p.x, p.y + 1, p.z);
+      cam.position.set(p.x + 14, p.y + 12, p.z + 16);
+    } else if (mine && focus === 'straight') {
+      // Level with the room, looking straight at its front (the side facing +Z in room.json,
+      // where the window and study table are), square to the building.
+      const p = roomPose(mine, site);
+      const fx = Math.sin(p.rotY);
+      const fz = Math.cos(p.rotY);
+      c.target.set(p.x, p.y + 1.5, p.z);
+      cam.position.set(p.x + fx * 9, p.y + 1.6, p.z + fz * 9);
     } else if (mine) {
       const [cx, cz] = centroid(mine.points);
       c.target.set(cx, 4, cz);
@@ -542,7 +581,7 @@ export default function AreaScene({
       cam.position.set(140, 160, 200);
     }
     c.update();
-  }, [mine, focus, site.myFloor, site.floorHeight, site.room.offset]);
+  }, [mine, focus, site.myFloor, site.floorHeight, site.room.offset, site.room.rotation]);
 
   const treePoints = useMemo(() => (area ? [...area.trees, ...(area.streetTrees ?? [])] : []), [area]);
   const r = site.radius;
@@ -578,8 +617,10 @@ export default function AreaScene({
 
       {area && (
         <>
-          <PlacePins places={places} selectedId={selectedPlace} onSelect={onSelectPlace} showNames={showNames} lift={google ? 14 : 0} />
-          {showStreets && <StreetNames roads={area.roads} look={google ? 'real' : look} />}
+          {focus !== 'straight' && (
+            <PlacePins places={places} selectedId={selectedPlace} onSelect={onSelectPlace} showNames={showNames} lift={google ? 14 : 0} />
+          )}
+          {showStreets && focus !== 'straight' && <StreetNames roads={area.roads} look={google ? 'real' : look} />}
           {route && <RouteLine route={route} lift={lift} look={google ? 'clean' : look} />}
         </>
       )}
@@ -593,10 +634,9 @@ export default function AreaScene({
             <Flat key={w.id} points={w.points} y={0.015} color={clean ? '#a3d3f3' : '#8ec5e8'} />
           ))}
           <Roads roads={area.roads} look={look} />
-          {others.map((b) => (
-            <Building key={b.id} b={b} pickMode={pickMode} onPick={onPick} look={look} />
-          ))}
-          {generated.length > 0 && <GeneratedHouses houses={generated} pickMode={pickMode} onPick={onPick} look={look} />}
+          {focus !== 'straight' &&
+            others.map((b) => <Building key={b.id} b={b} pickMode={pickMode} onPick={onPick} look={look} />)}
+          {focus !== 'straight' && generated.length > 0 && <GeneratedHouses houses={generated} pickMode={pickMode} onPick={onPick} look={look} />}
           {!clean && <Trees points={treePoints} />}
           {!clean && <RoofDetails buildings={others} />}
         </>

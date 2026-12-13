@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { generateDay, deriveStats, DAY_START, DAY_END } from '../sim/day.js';
+import { DAY_START, DAY_END } from '../sim/time.js';
+import { deriveRoomStats, zoneAt } from '../sim/roomDay.js';
 
-// Runs the cafe day. At 1x, one real second equals one minute of cafe time.
-export function useSimulation(seed = 7) {
-  const customers = useMemo(() => generateDay(seed), [seed]);
-  const [minutes, setMinutes] = useState(415); // starts at 6:55 AM
+// Runs the day. At 1x, one real second equals one minute of room time.
+export function useSimulation() {
+  const [minutes, setMinutes] = useState(420); // starts at 7:00 AM
   const [speed, setSpeed] = useState(1);
   const [playing, setPlaying] = useState(true);
 
@@ -20,11 +20,8 @@ export function useSimulation(seed = 7) {
     if (minutes >= DAY_END) setPlaying(false);
   }, [minutes]);
 
-  const stats = useMemo(() => deriveStats(customers, minutes), [customers, minutes]);
-  const inside = useMemo(
-    () => customers.filter((c) => c.arrive <= minutes && minutes < c.leave),
-    [customers, minutes]
-  );
+  const stats = useMemo(() => deriveRoomStats(minutes), [minutes]);
+  const zone = useMemo(() => zoneAt(minutes).zone, [minutes]);
 
-  return { minutes, setMinutes, speed, setSpeed, playing, setPlaying, stats, inside, DAY_START };
+  return { minutes, setMinutes, speed, setSpeed, playing, setPlaying, stats, zone, DAY_START };
 }

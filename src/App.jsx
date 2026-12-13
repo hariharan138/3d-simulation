@@ -3,7 +3,7 @@ import { Canvas } from '@react-three/fiber';
 import StatPanels from './components/StatPanels.jsx';
 import PlaybackBar from './components/PlaybackBar.jsx';
 import CameraToolbar from './components/CameraToolbar.jsx';
-import CafeScene from './scene/CafeScene.jsx';
+import RoomScene from './scene/RoomScene.jsx';
 import { useSimulation } from './hooks/useSimulation.js';
 
 export default function App() {
@@ -13,8 +13,8 @@ export default function App() {
   return (
     <section className="stage">
       <div className="canvas-wrap">
-        <Canvas shadows camera={{ position: [14, 13, 14], fov: 40 }}>
-          <CafeScene customers={sim.inside} cameraMode={cameraMode} />
+        <Canvas shadows camera={{ position: [7, 6, 7], fov: 40 }}>
+          <RoomScene zone={sim.zone} cameraMode={cameraMode} />
         </Canvas>
       </div>
       <StatPanels stats={sim.stats} />

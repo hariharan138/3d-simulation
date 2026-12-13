@@ -1,6 +1,6 @@
-# Room 3D Simulation
+# Room Digital Twin
 
-A simple 3D model of a room built with React, Vite and Three.js (via React Three Fiber).
+A digital twin of your room. The room is your Scaniverse scan (`public/room.glb`), with a simulated day on top: an occupant moves between the bed, desk, wardrobe and door, and the stats update with the time.
 
 ## Run locally
 
@@ -8,8 +8,6 @@ A simple 3D model of a room built with React, Vite and Three.js (via React Three
 npm install
 npm run dev
 ```
-
-Open the URL Vite prints (usually http://localhost:5173).
 
 ## Build
 
@@ -19,6 +17,6 @@ npm run build
 
 ## Customise
 
-- Room size and wall thickness: `src/Room.jsx` (`W`, `D`, `H`, `WALL_T`)
-- Furniture: add or move `<Box>` elements in `src/Room.jsx`
-- Lighting and camera: `src/App.jsx`
+- Zone positions (bed, desk, wardrobe, door): `src/sim/roomDay.js` (`ZONES`). Positions are in metres in the scan's coordinates.
+- The sample day: `SCHEDULE` in `src/sim/roomDay.js`.
+- Replace the room model: swap `public/room.glb` for a new GLB with the same name.

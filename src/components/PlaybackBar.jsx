@@ -1,4 +1,4 @@
-import { DAY_START, DAY_END, fmtTime } from '../sim/day.js';
+import { DAY_START, DAY_END, fmtTime } from '../sim/time.js';
 
 const SPEEDS = [1, 2, 5, 10];
 
@@ -45,8 +45,8 @@ export default function PlaybackBar({ minutes, setMinutes, speed, setSpeed, play
           onChange={(e) => setMinutes(Number(e.target.value))}
         />
         <div className="range-labels">
-          <span>6:00 AM</span>
-          <span>10:00 PM</span>
+          <span>12:00 AM</span>
+          <span>11:59 PM</span>
         </div>
       </div>
     </div>

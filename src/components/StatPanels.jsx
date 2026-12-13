@@ -1,4 +1,4 @@
-import { PARKING } from '../sim/layout.js';
+import { fmtTime } from '../sim/time.js';
 
 function Stat({ label, value, sub }) {
   return (
@@ -16,21 +16,20 @@ export default function StatPanels({ stats: s }) {
   return (
     <>
       <div className="panel panel-main">
-        <Stat label="Revenue today" value={`₹${s.revenue}`} />
-        <Stat label="Total orders" value={s.orders} sub="today" />
-        <Stat label="Customers inside" value={s.inside} />
-        <Stat label="Pending orders" value={s.pending} />
-        <Stat label="Tables occupied" value={s.tablesOccupied} sub={`/ ${s.tablesFree} free`} />
-        <Stat label="Parking" value={`${s.parkingPct}%`} sub={`${s.parking}/${PARKING}`} />
-        <Stat label="Stock alerts" value={s.lowStock} sub="low" />
-        <Stat label="Staff on shift" value={s.staffOnShift} sub={`of ${s.staffTotal}`} />
+        <Stat label="Status" value={s.status} />
+        <Stat label="Current activity" value={s.activity} />
+        <Stat label="Lights" value={s.lights ? 'On' : 'Off'} />
+        <Stat label="Trips out" value={s.trips} />
       </div>
       <div className="panel panel-counters">
-        <Stat label="Teas poured" value={s.teas} />
-        <Stat label="Snacks sold" value={s.snacks} />
-        <Stat label="Seated now" value={s.seated} />
-        <Stat label="Entered today" value={s.entered} />
-        <Stat label="Left today" value={s.left} />
+        <Stat label="Sleep so far" value={s.sleepH.toFixed(1)} sub="h" />
+        <Stat label="Desk time so far" value={s.deskH.toFixed(1)} sub="h" />
+        <Stat label="Away so far" value={s.awayH.toFixed(1)} sub="h" />
+        <Stat
+          label="Next"
+          value={s.nextLabel}
+          sub={s.nextAt !== null ? fmtTime(s.nextAt) : ''}
+        />
       </div>
     </>
   );

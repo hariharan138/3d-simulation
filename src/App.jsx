@@ -13,7 +13,7 @@ export default function App() {
   return (
     <section className="stage">
       <div className="canvas-wrap">
-        <Canvas shadows camera={{ position: [7, 6, 7], fov: 40 }}>
+        <Canvas shadows camera={{ position: [8.1, 7, 8.05], fov: 40 }}>
           <RoomScene zone={sim.zone} cameraMode={cameraMode} />
         </Canvas>
       </div>

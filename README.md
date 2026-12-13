@@ -1,6 +1,6 @@
 # Room Digital Twin
 
-A digital twin of your room. The room is your Scaniverse scan (`public/room.glb`), with a simulated day on top: an occupant moves between the bed, desk, wardrobe and door, and the stats update with the time.
+A digital twin of your room, built from a measured layout (`src/data/room.json`). An occupant walks between the bed, desk, wardrobe and door through a simulated day, and the stats and playback update with the time.
 
 ## Run locally
 
@@ -17,6 +17,7 @@ npm run build
 
 ## Customise
 
-- Zone positions (bed, desk, wardrobe, door): `src/sim/roomDay.js` (`ZONES`). Positions are in metres in the scan's coordinates.
+- Room, walls, openings and furniture: `src/data/room.json` (metres; origin at the back-left floor corner, X right, Y up, Z toward the window wall). The room is drawn from this file in `src/scene/RoomModel.jsx`.
+- Zone positions (bed, desk, wardrobe, door): `ZONES` in `src/sim/roomDay.js`.
 - The sample day: `SCHEDULE` in `src/sim/roomDay.js`.
-- Replace the room model: swap `public/room.glb` for a new GLB with the same name.
+- Wall transparency: `WALL_OPACITY` in `src/scene/RoomModel.jsx`.

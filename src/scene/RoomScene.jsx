@@ -1,13 +1,16 @@
-import { Suspense, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Html, OrbitControls, useGLTF } from '@react-three/drei';
+import { Html, OrbitControls } from '@react-three/drei';
 import { ZONES } from '../sim/roomDay.js';
+import RoomModel from './RoomModel.jsx';
 
+// Centre of the room footprint (4.15 x 4.1 m), and the camera views around it.
+const CENTER = [2.07, 0.9, 2.05];
 const VIEWS = {
-  isometric: [7, 6, 7],
-  top: [0, 9, 0.01],
-  front: [0, 2.5, 8],
+  isometric: [CENTER[0] + 6, 7, CENTER[2] + 6],
+  top: [CENTER[0], 10, CENTER[2] + 0.01],
+  front: [CENTER[0], 2.5, CENTER[2] + 8],
 };
 
 // Moves the camera smoothly when a view button is pressed, then hands control back to OrbitControls.
@@ -24,19 +27,12 @@ function CameraRig({ mode }) {
   useFrame((_, dt) => {
     if (!moving.current) return;
     camera.position.lerp(goal.current, Math.min(1, dt * 3));
-    camera.lookAt(0, 1, 0);
+    camera.lookAt(...CENTER);
     if (camera.position.distanceTo(goal.current) < 0.05) moving.current = false;
   });
 
   return null;
 }
-
-// Your room, from the Scaniverse GLB in public/room.glb.
-function RoomModel() {
-  const { scene } = useGLTF('/room.glb');
-  return <primitive object={scene} />;
-}
-useGLTF.preload('/room.glb');
 
 // The occupant. Walks to the current zone and disappears while away.
 function Occupant({ zone }) {
@@ -68,24 +64,16 @@ export default function RoomScene({ zone, cameraMode }) {
     <>
       <CameraRig mode={cameraMode} />
       <OrbitControls
-        target={[0, 1, 0]}
+        target={CENTER}
         maxPolarAngle={Math.PI / 2.1}
         minDistance={2}
-        maxDistance={20}
+        maxDistance={25}
       />
       <color attach="background" args={['#f5f2ec']} />
       <ambientLight intensity={0.8} />
-      <directionalLight position={[4, 6, 3]} intensity={1} castShadow />
+      <directionalLight position={[5, 8, 4]} intensity={1} castShadow shadow-mapSize={[2048, 2048]} />
 
-      <Suspense
-        fallback={
-          <Html center>
-            <div className="tag">Loading room…</div>
-          </Html>
-        }
-      >
-        <RoomModel />
-      </Suspense>
+      <RoomModel />
 
       {Object.entries(ZONES)
         .filter(([, z]) => z.pos)

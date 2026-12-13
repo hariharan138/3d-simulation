@@ -1,11 +1,10 @@
-// Positions are in metres in the scan's own coordinates (floor at y = 0).
-// The scan spans roughly x -2.2..2.4 and z -2.7..2.2.
-// Edit these to match where your bed, desk, wardrobe and door really are.
+// Positions are in metres, matching src/data/room.json (origin at the back-left floor corner).
+// Each zone is a standing spot next to the object.
 export const ZONES = {
-  bed: { label: 'Bed', pos: [-1.4, 0, -1.2] },
-  desk: { label: 'Desk', pos: [1.4, 0, -1.6] },
-  wardrobe: { label: 'Wardrobe', pos: [1.8, 0, 1.2] },
-  door: { label: 'Door', pos: [-2.0, 0, 1.8] },
+  bed: { label: 'Bed', pos: [1.875, 0, 0.825] }, // floor mattress
+  desk: { label: 'Desk', pos: [1.95, 0, 3.35] }, // study table, chair side
+  wardrobe: { label: 'Wardrobe', pos: [0.6, 0, 0.9] }, // in front of the wardrobe
+  door: { label: 'Door', pos: [3.9, 0, 2.2] }, // inside the door
   away: { label: 'Away', pos: null },
 };
 

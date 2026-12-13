@@ -36,6 +36,13 @@ function query({ lat, lng }, r) {
   way["landuse"~"grass|recreation_ground|village_green"]${a};
   way["natural"~"water|wood|scrub"]${a};
   node["natural"="tree"]${a};
+  node["shop"]${a};
+  way["shop"]${a};
+  node["amenity"]${a};
+  way["amenity"]${a};
+  node["healthcare"]${a};
+  node["highway"="bus_stop"]${a};
+  node["tourism"]${a};
 );
 out body;
 >;
@@ -63,6 +70,40 @@ function buildingHeight(tags, id) {
   return { height: (2 + Math.floor(rand(id) * 3)) * 3.2, estimated: true };
 }
 
+// Place categories shown as pins (shared with Google places in places.js).
+export const CATEGORIES = {
+  shop: { label: 'Shops', color: '#e11d48' },
+  food: { label: 'Food', color: '#f59e0b' },
+  health: { label: 'Health', color: '#16a34a' },
+  school: { label: 'Schools', color: '#2563eb' },
+  bank: { label: 'Banks & ATMs', color: '#7c3aed' },
+  temple: { label: 'Temples', color: '#ea580c' },
+  bus: { label: 'Bus stops', color: '#0891b2' },
+  other: { label: 'Other', color: '#64748b' },
+};
+
+const SKIP_AMENITY = new Set(['bench', 'waste_basket', 'waste_disposal', 'parking_space', 'bicycle_parking', 'motorcycle_parking', 'drinking_water', 'shelter', 'recycling', 'vending_machine', 'clock', 'post_box', 'telephone']);
+const FOOD = new Set(['restaurant', 'cafe', 'fast_food', 'food_court', 'ice_cream', 'bar', 'pub', 'biergarten']);
+const HEALTH = new Set(['hospital', 'clinic', 'pharmacy', 'doctors', 'dentist', 'veterinary']);
+const SCHOOL = new Set(['school', 'college', 'university', 'kindergarten', 'library']);
+const BANK = new Set(['bank', 'atm', 'bureau_de_change']);
+
+function category(t) {
+  if (t.shop) return 'shop';
+  const a = t.amenity;
+  if (a && SKIP_AMENITY.has(a)) return null;
+  if (FOOD.has(a)) return 'food';
+  if (HEALTH.has(a) || t.healthcare) return 'health';
+  if (SCHOOL.has(a)) return 'school';
+  if (BANK.has(a)) return 'bank';
+  if (a === 'place_of_worship') return 'temple';
+  if (t.highway === 'bus_stop' || a === 'bus_station' || t.public_transport === 'platform') return 'bus';
+  if (a || t.tourism) return 'other';
+  return null;
+}
+
+const kindText = (t) => (t.shop && t.shop !== 'yes' ? t.shop : t.amenity || t.healthcare || t.tourism || (t.highway === 'bus_stop' ? 'bus stop' : '')).replace(/_/g, ' ');
+
 export function parse(json, center) {
   const proj = projector(center);
   const nodes = new Map();
@@ -73,12 +114,18 @@ export function parse(json, center) {
   }
   const pts = (way) => (way.nodes || []).map((n) => nodes.get(n)).filter(Boolean).map((n) => proj([n.lon, n.lat]));
 
-  const out = { buildings: [], roads: [], green: [], water: [], trees: [] };
+  const out = { buildings: [], roads: [], green: [], water: [], trees: [], places: [] };
+  const addPlace = (id, t, [x, z]) => {
+    const cat = category(t);
+    if (!cat) return;
+    out.places.push({ id, name: t.name || t['name:en'] || '', cat, kind: kindText(t), x, z, source: 'osm' });
+  };
   for (const e of json.elements) {
     const t = e.tags || {};
     if (e.type === 'way') {
       const p = pts(e);
       if (p.length < 2) continue;
+      if (e.tags && (t.shop || t.amenity)) addPlace(`w${e.id}`, t, centroid(p));
       if (t.building) {
         if (p.length < 4) continue;
         out.buildings.push({ id: `w${e.id}`, name: t.name || t['addr:housename'] || '', points: p, ...buildingHeight(t, e.id) });
@@ -100,12 +147,14 @@ export function parse(json, center) {
       }
     } else if (e.type === 'node' && t.natural === 'tree') {
       out.trees.push(proj([e.lon, e.lat]));
+    } else if (e.type === 'node' && e.tags) {
+      addPlace(`n${e.id}`, t, proj([e.lon, e.lat]));
     }
   }
   return out;
 }
 
-const cacheKey = (c, r) => `osm:${c.lat.toFixed(5)},${c.lng.toFixed(5)},${r}`;
+const cacheKey = (c, r) => `osm2:${c.lat.toFixed(5)},${c.lng.toFixed(5)},${r}`;
 
 export async function loadArea(center, radius, { signal } = {}) {
   try {

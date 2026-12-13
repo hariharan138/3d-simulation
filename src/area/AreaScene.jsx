@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Html, OrbitControls } from '@react-three/drei';
 import RoomModel from '../scene/RoomModel.jsx';
-import { centroid } from './osm.js';
+import { CATEGORIES, centroid } from './osm.js';
+import GoogleTiles from './GoogleTiles.jsx';
 
 // Room footprint centre in room.json coordinates (the room is 4.15 x 4.1 m).
 const ROOM_CENTER = [2.07, 2.05];
@@ -179,7 +180,7 @@ function GeneratedHouses({ houses, pickMode, onPick }) {
 
 // The chosen building: see-through, with a slab per floor, the room's floor highlighted,
 // and the real room model placed inside.
-function MyBuilding({ b, site, zone, lights }) {
+function MyBuilding({ b, site, zone, lights, outlineOnly }) {
   const { floors, myFloor, floorHeight: fh } = site;
   const height = floors * fh;
   const shape = useMemo(() => shapeOf(b.points), [b]);
@@ -192,13 +193,15 @@ function MyBuilding({ b, site, zone, lights }) {
 
   return (
     <group>
-      <mesh geometry={shell} rotation={[-Math.PI / 2, 0, 0]}>
-        <meshStandardMaterial color="#f2c89b" transparent opacity={0.18} depthWrite={false} side={THREE.DoubleSide} />
-      </mesh>
+      {!outlineOnly && (
+        <mesh geometry={shell} rotation={[-Math.PI / 2, 0, 0]}>
+          <meshStandardMaterial color="#f2c89b" transparent opacity={0.18} depthWrite={false} side={THREE.DoubleSide} />
+        </mesh>
+      )}
       <lineSegments geometry={edges} rotation={[-Math.PI / 2, 0, 0]}>
         <lineBasicMaterial color="#c2410c" />
       </lineSegments>
-      {Array.from({ length: floors + 1 }, (_, i) => (
+      {!outlineOnly && Array.from({ length: floors + 1 }, (_, i) => (
         <mesh key={i} geometry={slab} rotation={[-Math.PI / 2, 0, 0]} position={[0, i * fh - 0.15, 0]} receiveShadow>
           <meshStandardMaterial
             color={i === myFloor ? '#f59e0b' : '#e7e1d6'}
@@ -279,7 +282,109 @@ function Roads({ roads }) {
   ));
 }
 
-export default function AreaScene({ area, site, pickMode, onPick, zone, lights, focus }) {
+// A pin per place, coloured by category. Click a pin to pick it (and get a walking route).
+function PlacePins({ places, selectedId, onSelect, showNames, lift }) {
+  const [hover, setHover] = useState(null);
+  return places.map((p) => {
+    const c = CATEGORIES[p.cat]?.color ?? '#64748b';
+    const on = p.id === selectedId;
+    const h = (on ? 10 : 7) + lift;
+    return (
+      <group key={p.id} position={[p.x, 0, p.z]}>
+        <mesh position={[0, h / 2, 0]}>
+          <cylinderGeometry args={[0.12, 0.12, h, 6]} />
+          <meshStandardMaterial color="#3b3b3b" />
+        </mesh>
+        <mesh
+          position={[0, h + 0.9, 0]}
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelect(p.id);
+          }}
+          onPointerOver={(e) => {
+            e.stopPropagation();
+            setHover(p.id);
+            document.body.style.cursor = 'pointer';
+          }}
+          onPointerOut={() => {
+            setHover(null);
+            document.body.style.cursor = '';
+          }}
+        >
+          <sphereGeometry args={[on ? 1.6 : 1.1, 16, 12]} />
+          <meshStandardMaterial color={c} emissive={c} emissiveIntensity={on ? 0.5 : 0.15} />
+        </mesh>
+        {(on || hover === p.id || (showNames && p.name)) && (
+          <Html position={[0, h + 2.6, 0]} center zIndexRange={[1, 0]}>
+            <div className={`tag ${on ? 'tag-dark' : ''}`}>{p.name || p.kind || CATEGORIES[p.cat]?.label}</div>
+          </Html>
+        )}
+      </group>
+    );
+  });
+}
+
+// One label per named street, at the middle of its longest stretch.
+function StreetNames({ roads }) {
+  const labels = useMemo(() => {
+    const best = new Map();
+    for (const r of roads) {
+      if (!r.name || r.points.length < 2) continue;
+      let len = 0;
+      for (let i = 0; i < r.points.length - 1; i++)
+        len += Math.hypot(r.points[i + 1][0] - r.points[i][0], r.points[i + 1][1] - r.points[i][1]);
+      const prev = best.get(r.name);
+      if (!prev || len > prev.len) best.set(r.name, { len, p: r.points[Math.floor(r.points.length / 2)] });
+    }
+    return [...best.entries()].filter(([, v]) => v.len > 40);
+  }, [roads]);
+  return labels.map(([name, v]) => (
+    <Html key={name} position={[v.p[0], 1.5, v.p[1]]} center zIndexRange={[1, 0]}>
+      <div className="tag street">{name}</div>
+    </Html>
+  ));
+}
+
+function RouteLine({ route, lift }) {
+  const geo = useMemo(() => ribbon(route.points, 2.4, 0.12 + lift), [route, lift]);
+  const [sx, sz] = route.points[0];
+  const [ex, ez] = route.points[route.points.length - 1];
+  return (
+    <>
+      <mesh geometry={geo}>
+        <meshStandardMaterial color="#ff5a1f" emissive="#ff5a1f" emissiveIntensity={0.35} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh position={[sx, 0.6 + lift, sz]}>
+        <cylinderGeometry args={[1.6, 1.6, 0.3, 24]} />
+        <meshStandardMaterial color="#111827" />
+      </mesh>
+      <mesh position={[ex, 0.6 + lift, ez]}>
+        <cylinderGeometry args={[1.6, 1.6, 0.3, 24]} />
+        <meshStandardMaterial color="#ff5a1f" />
+      </mesh>
+    </>
+  );
+}
+
+export default function AreaScene({
+  area,
+  site,
+  pickMode,
+  onPick,
+  zone,
+  lights,
+  focus,
+  google = null, // { apiKey } when showing Google 3D
+  onGoogleError,
+  places = [],
+  selectedPlace = null,
+  onSelectPlace = () => {},
+  showNames = false,
+  showStreets = true,
+  route = null,
+}) {
+  // In Google 3D, pins and the route float a little higher so they clear the real buildings' ground mesh.
+  const lift = google ? 1.2 : 0;
   const controls = useRef();
   const mine = area?.buildings.find((b) => b.id === site.buildingId);
   const others = useMemo(
@@ -333,13 +438,25 @@ export default function AreaScene({ area, site, pickMode, onPick, zone, lights, 
         shadow-normalBias={0.35}
       />
 
+      {google && <GoogleTiles apiKey={google.apiKey} center={site.center} onError={onGoogleError} />}
+
       {/* ground */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} receiveShadow>
-        <circleGeometry args={[r * 1.6, 64]} />
-        <meshStandardMaterial color="#d6cdbb" roughness={1} />
-      </mesh>
+      {!google && (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} receiveShadow>
+          <circleGeometry args={[r * 1.6, 64]} />
+          <meshStandardMaterial color="#d6cdbb" roughness={1} />
+        </mesh>
+      )}
 
       {area && (
+        <>
+          <PlacePins places={places} selectedId={selectedPlace} onSelect={onSelectPlace} showNames={showNames} lift={google ? 14 : 0} />
+          {showStreets && <StreetNames roads={area.roads} />}
+          {route && <RouteLine route={route} lift={lift} />}
+        </>
+      )}
+
+      {area && !google && (
         <>
           {area.green.map((g) => (
             <Flat key={g.id} points={g.points} y={0.01} color="#9cc48a" />
@@ -353,7 +470,11 @@ export default function AreaScene({ area, site, pickMode, onPick, zone, lights, 
           ))}
           {generated.length > 0 && <GeneratedHouses houses={generated} pickMode={pickMode} onPick={onPick} />}
           <Trees points={area.trees} />
-          {mine && <MyBuilding b={mine} site={site} zone={zone} lights={lights} />}
+        </>
+      )}
+      {area && mine && <MyBuilding b={mine} site={site} zone={zone} lights={lights} outlineOnly={!!google} />}
+      {area && (
+        <>
           {/* north marker */}
           <Html position={[0, 1, -r * 1.1]} center zIndexRange={[1, 0]}>
             <div className="tag">N ↑</div>

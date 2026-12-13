@@ -34,6 +34,21 @@ Switch to **Building and area** (bottom-left). It loads the real buildings, road
 
 Your location and building are saved in your browser only, not in the repo. **Copy settings** gives you the JSON for `src/data/site.json` if you want it in the code (the repo is public, so only do that if you're fine with the location being public). OpenStreetMap often has the roads here but few of the houses, so empty lots along each street are filled with typical houses (2 to 4 floors, painted walls, roof water tanks); untick **Fill in houses missing from the map** to see only map data. Buildings without height data get an estimated G+1 to G+3 height. If no map server can be reached, sample streets are shown and the panel says so. Map data © OpenStreetMap contributors.
 
+### Shops, places and walking routes
+
+The area view shows shops, food, health, schools, banks and ATMs, temples and bus stops as coloured pins (from OpenStreetMap; plus Google's if you add a key). Tap a category to hide or show it, and turn on place or street names. Click a pin or a place in the list to draw the walking route along real streets from your building, with distance and time.
+
+### Real Google 3D (optional)
+
+**Google 3D** streams Google's photorealistic 3D model of the area (real shops, houses, trees) in place of the drawn buildings. It needs your own Google Maps API key:
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), create a project and turn on billing (the Map Tiles API has a monthly free allowance).
+2. Enable **Map Tiles API** (for Google 3D) and **Places API (New)** (for Google's shops and places).
+3. Create an API key under *APIs & Services → Credentials*, and restrict it to those two APIs and to your site's address (e.g. `http://localhost:5173/*`).
+4. In the area view, paste it under **Google key** and press **Save**.
+
+The key is kept in your browser only; it is never written to the code or included in **Copy settings**. Pick your building in **Map** view first; in **Google 3D** it shows as an orange outline. If Google has no 3D coverage for the street, you'll see a lower-detail model.
+
 ## Add real models and photo textures
 
 1. **3D models:** put `.glb` files in `public/models/` (free sources: Poly Haven, Kenney Furniture Kit, Quaternius, or downloadable CC models on Sketchfab). In `src/scene/assets.js`, map an object id to the file:

@@ -43,7 +43,8 @@ export default function AreaView({ zone, lights }) {
   const [gStatus, setGStatus] = useState('');
   const [hidden, setHidden] = useState(() => new Set());
   const [selectedId, setSelectedId] = useState(null);
-  const [showNames, setShowNames] = useState(false);
+  const [showNames, setShowNames] = useState(true);
+  const look = site.look === 'real' ? 'real' : 'clean';
   const [showStreets, setShowStreets] = useState(true);
 
   const saveKey = (e) => {
@@ -189,6 +190,7 @@ export default function AreaView({ zone, lights }) {
             showNames={showNames}
             showStreets={showStreets}
             route={route}
+            look={look}
             site={site}
             pickMode={pickMode}
             onPick={(id) => {
@@ -217,6 +219,16 @@ export default function AreaView({ zone, lights }) {
             Google 3D
           </button>
         </div>
+        {mode === 'map' && (
+          <div className="seg2 small-seg" role="group" aria-label="Map style">
+            <button className={look === 'clean' ? 'active' : ''} onClick={() => update({ look: 'clean' })}>
+              Clean map
+            </button>
+            <button className={look === 'real' ? 'active' : ''} onClick={() => update({ look: 'real' })}>
+              Realistic
+            </button>
+          </div>
+        )}
         {mode === 'google' && !apiKey && (
           <p className="small err">Google 3D needs your Google Maps API key. Add it under "Google key" below.</p>
         )}

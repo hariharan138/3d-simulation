@@ -78,7 +78,7 @@ function Flat({ points, y, color }) {
   );
 }
 
-function Building({ b, pickMode, onPick }) {
+function Building({ b, pickMode, onPick, look }) {
   const geo = useMemo(
     () => new THREE.ExtrudeGeometry(shapeOf(b.points), { depth: b.height, bevelEnabled: false }),
     [b],
@@ -98,15 +98,25 @@ function Building({ b, pickMode, onPick }) {
       onPointerOver={(e) => pickMode && (e.stopPropagation(), (document.body.style.cursor = 'pointer'))}
       onPointerOut={() => (document.body.style.cursor = '')}
     >
-      <meshStandardMaterial attach="material-0" color="#cfc9bf" roughness={0.95} />
-      <meshStandardMaterial attach="material-1" color={wall} map={windows()} roughness={0.9} />
+      {look === 'clean' ? (
+        <>
+          <meshStandardMaterial attach="material-0" color="#f4f3f1" roughness={1} />
+          <meshStandardMaterial attach="material-1" color="#d9d8d4" roughness={1} />
+        </>
+      ) : (
+        <>
+          <meshStandardMaterial attach="material-0" color="#cfc9bf" roughness={0.95} />
+          <meshStandardMaterial attach="material-1" color={wall} map={windows()} roughness={0.9} />
+        </>
+      )}
     </mesh>
   );
 }
 
 // Houses filled in along the streets: all walls in one mesh and all roofs in another (fast),
 // with per-house colours, windows, and a black water tank on most roofs.
-function GeneratedHouses({ houses, pickMode, onPick }) {
+function GeneratedHouses({ houses, pickMode, onPick, look }) {
+  const clean = look === 'clean';
   const { walls, roofs, faceToHouse, tanks } = useMemo(() => {
     const wp = [], wu = [], wc = [], rp = [], rc = [], f2h = [], tk = [];
     const col = new THREE.Color();
@@ -163,12 +173,20 @@ function GeneratedHouses({ houses, pickMode, onPick }) {
   return (
     <>
       <mesh geometry={walls} castShadow receiveShadow onClick={click}>
-        <meshStandardMaterial vertexColors map={windows()} roughness={0.9} side={THREE.DoubleSide} />
+        {clean ? (
+          <meshStandardMaterial key="c" color="#d9d8d4" roughness={1} side={THREE.DoubleSide} />
+        ) : (
+          <meshStandardMaterial key="r" vertexColors map={windows()} roughness={0.9} side={THREE.DoubleSide} />
+        )}
       </mesh>
       <mesh geometry={roofs} castShadow receiveShadow>
-        <meshStandardMaterial vertexColors roughness={0.95} side={THREE.DoubleSide} />
+        {clean ? (
+          <meshStandardMaterial key="c" color="#f4f3f1" roughness={1} side={THREE.DoubleSide} />
+        ) : (
+          <meshStandardMaterial key="r" vertexColors roughness={0.95} side={THREE.DoubleSide} />
+        )}
       </mesh>
-      {tanks.length > 0 && (
+      {!clean && tanks.length > 0 && (
         <instancedMesh ref={tankRef} args={[undefined, undefined, tanks.length]} castShadow>
           <cylinderGeometry args={[0.65, 0.65, 1.5, 14]} />
           <meshStandardMaterial color="#1d1f22" roughness={0.6} />
@@ -216,10 +234,8 @@ function MyBuilding({ b, site, zone, lights, outlineOnly }) {
           <RoomModel zone={zone} lights={lights} />
         </group>
       </group>
-      <Html position={[cx, height + 3, cz]} center zIndexRange={[1, 0]}>
-        <div className="tag tag-dark">
-          {site.name} · your room on floor {myFloor}
-        </div>
+      <Html position={[cx, height + 1, cz]} zIndexRange={[4, 3]}>
+        <Marker color="#d93025" icon="home" name={`${site.name} · floor ${myFloor}`} big showName />
       </Html>
     </group>
   );
@@ -257,22 +273,46 @@ function Trees({ points }) {
 
 const ROAD_COLOR = { footway: '#b9b2a5', path: '#b9b2a5', pedestrian: '#b9b2a5', steps: '#b9b2a5', cycleway: '#b9b2a5' };
 
-function Roads({ roads }) {
+// Clean street-map palette: [fill, outline]. Main roads yellow, the rest white with a grey outline.
+const CLEAN_ROAD = {
+  motorway: ['#f8c967', '#e3a33a'],
+  trunk: ['#fbd27a', '#e6ad45'],
+  primary: ['#fde293', '#efc155'],
+  secondary: ['#fff1bd', '#e8d394'],
+  tertiary: ['#ffffff', '#d5d2cb'],
+};
+const FOOT = new Set(['footway', 'path', 'pedestrian', 'steps', 'cycleway', 'track']);
+
+function Roads({ roads, look }) {
+  const clean = look === 'clean';
   const geos = useMemo(
     () =>
-      roads.map((r) => ({
-        id: r.id,
-        color: ROAD_COLOR[r.kind] ?? '#56565c',
-        geo: ribbon(r.points, r.width, r.width > 5 ? 0.04 : 0.05),
-        kerb: r.width > 5 ? ribbon(r.points, r.width + 3, 0.02) : null,
-      })),
-    [roads],
+      roads.map((r) => {
+        if (clean) {
+          const [fill, edge] = CLEAN_ROAD[r.kind] ?? (FOOT.has(r.kind) ? ['#fbfaf8', '#e6e2db'] : ['#ffffff', '#d5d2cb']);
+          return {
+            id: r.id,
+            color: fill,
+            edgeColor: edge,
+            geo: ribbon(r.points, r.width, 0.05),
+            edge: ribbon(r.points, r.width + (FOOT.has(r.kind) ? 0.6 : 1.4), 0.03),
+          };
+        }
+        return {
+          id: r.id,
+          color: ROAD_COLOR[r.kind] ?? '#56565c',
+          edgeColor: '#b8b0a2',
+          geo: ribbon(r.points, r.width, r.width > 5 ? 0.04 : 0.05),
+          edge: r.width > 5 ? ribbon(r.points, r.width + 3, 0.02) : null,
+        };
+      }),
+    [roads, clean],
   );
   return geos.map((g) => (
     <group key={g.id}>
-      {g.kerb && (
-        <mesh geometry={g.kerb} receiveShadow>
-          <meshStandardMaterial color="#b8b0a2" roughness={1} side={THREE.DoubleSide} />
+      {g.edge && (
+        <mesh geometry={g.edge} receiveShadow>
+          <meshStandardMaterial color={g.edgeColor} roughness={1} side={THREE.DoubleSide} />
         </mesh>
       )}
       <mesh geometry={g.geo} receiveShadow>
@@ -282,50 +322,63 @@ function Roads({ roads }) {
   ));
 }
 
-// A pin per place, coloured by category. Click a pin to pick it (and get a walking route).
+// Small white icons for each kind of place.
+const ICON = {
+  shop: <path d="M4 6h8l-.7 7H4.7z M6 6V5a2 2 0 0 1 4 0v1" fill="none" stroke="#fff" strokeWidth="1.5" />,
+  food: <path d="M5 2v4a1.5 1.5 0 0 0 1 1.4V14 M4 2v3 M7 2v3 M11 2c-1.6 1-1.6 4.5 0 5.5V14" fill="none" stroke="#fff" strokeWidth="1.4" strokeLinecap="round" />,
+  health: <path d="M6.5 3h3v3.5H13v3H9.5V13h-3V9.5H3v-3h3.5z" fill="#fff" />,
+  school: <path d="M1.5 6.5 8 3.2l6.5 3.3L8 9.8z M4.5 8.2v2.6c1.6 1.4 5.4 1.4 7 0V8.2" fill="#fff" stroke="#fff" strokeWidth="0.6" />,
+  bank: <path d="M2 6.2 8 3l6 3.2z M3.6 7.4v4.6 M6.5 7.4v4.6 M9.5 7.4v4.6 M12.4 7.4v4.6 M2 13.2h12" fill="none" stroke="#fff" strokeWidth="1.4" />,
+  temple: <path d="M8 1.8 11.5 6h-7z M4.5 6.6h7v6.9h-7z M7 9.5h2v4H7z" fill="#fff" />,
+  bus: <path d="M4 2.5h8a1.2 1.2 0 0 1 1.2 1.2v8H2.8v-8A1.2 1.2 0 0 1 4 2.5z M2.8 7.5h10.4 M5 11.7V14 M11 11.7V14" fill="none" stroke="#fff" strokeWidth="1.4" />,
+  other: <circle cx="8" cy="8" r="2.6" fill="#fff" />,
+  home: <path d="M2.5 8 8 3l5.5 5 M4 7v6h3v-3.5h2V13h3V7" fill="none" stroke="#fff" strokeWidth="1.5" strokeLinejoin="round" />,
+};
+
+// Map-style marker: a teardrop with an icon, and the name beside it in the category colour.
+function Marker({ color, icon, name, big, onClick, showName }) {
+  return (
+    <div className={`gpin-wrap ${big ? 'big' : ''}`}>
+      <button
+        className="gpin"
+        style={{ '--c': color }}
+        onClick={(e) => {
+          e.stopPropagation();
+          onClick?.();
+        }}
+        aria-label={name || 'Place'}
+      >
+        <svg viewBox="0 0 16 16" width={big ? 16 : 12} height={big ? 16 : 12}>
+          {ICON[icon] ?? ICON.other}
+        </svg>
+      </button>
+      {name && <span className={`gpin-name ${showName ? '' : 'hover-only'}`} style={{ color }}>{name}</span>}
+    </div>
+  );
+}
+
+// One marker per place. Click a marker to pick it (and get a walking route).
 function PlacePins({ places, selectedId, onSelect, showNames, lift }) {
-  const [hover, setHover] = useState(null);
   return places.map((p) => {
     const c = CATEGORIES[p.cat]?.color ?? '#64748b';
     const on = p.id === selectedId;
-    const h = (on ? 10 : 7) + lift;
     return (
-      <group key={p.id} position={[p.x, 0, p.z]}>
-        <mesh position={[0, h / 2, 0]}>
-          <cylinderGeometry args={[0.12, 0.12, h, 6]} />
-          <meshStandardMaterial color="#3b3b3b" />
-        </mesh>
-        <mesh
-          position={[0, h + 0.9, 0]}
-          onClick={(e) => {
-            e.stopPropagation();
-            onSelect(p.id);
-          }}
-          onPointerOver={(e) => {
-            e.stopPropagation();
-            setHover(p.id);
-            document.body.style.cursor = 'pointer';
-          }}
-          onPointerOut={() => {
-            setHover(null);
-            document.body.style.cursor = '';
-          }}
-        >
-          <sphereGeometry args={[on ? 1.6 : 1.1, 16, 12]} />
-          <meshStandardMaterial color={c} emissive={c} emissiveIntensity={on ? 0.5 : 0.15} />
-        </mesh>
-        {(on || hover === p.id || (showNames && p.name)) && (
-          <Html position={[0, h + 2.6, 0]} center zIndexRange={[1, 0]}>
-            <div className={`tag ${on ? 'tag-dark' : ''}`}>{p.name || p.kind || CATEGORIES[p.cat]?.label}</div>
-          </Html>
-        )}
-      </group>
+      <Html key={p.id} position={[p.x, 0.5 + lift, p.z]} zIndexRange={on ? [3, 2] : [1, 0]}>
+        <Marker
+          color={c}
+          icon={p.cat}
+          name={p.name || p.kind}
+          big={on}
+          showName={on || (showNames && !!p.name)}
+          onClick={() => onSelect(p.id)}
+        />
+      </Html>
     );
   });
 }
 
 // One label per named street, at the middle of its longest stretch.
-function StreetNames({ roads }) {
+function StreetNames({ roads, look }) {
   const labels = useMemo(() => {
     const best = new Map();
     for (const r of roads) {
@@ -340,27 +393,40 @@ function StreetNames({ roads }) {
   }, [roads]);
   return labels.map(([name, v]) => (
     <Html key={name} position={[v.p[0], 1.5, v.p[1]]} center zIndexRange={[1, 0]}>
-      <div className="tag street">{name}</div>
+      <div className={look === 'clean' ? 'street-g' : 'tag street'}>{name}</div>
     </Html>
   ));
 }
 
-function RouteLine({ route, lift }) {
-  const geo = useMemo(() => ribbon(route.points, 2.4, 0.12 + lift), [route, lift]);
+function RouteLine({ route, lift, look }) {
+  const clean = look === 'clean';
+  const inner = useMemo(() => ribbon(route.points, clean ? 2.6 : 2.4, 0.14 + lift), [route, lift, clean]);
+  const outer = useMemo(() => (clean ? ribbon(route.points, 4, 0.12 + lift) : null), [route, lift, clean]);
   const [sx, sz] = route.points[0];
   const [ex, ez] = route.points[route.points.length - 1];
+  const main = clean ? '#3b82f6' : '#ff5a1f';
   return (
     <>
-      <mesh geometry={geo}>
-        <meshStandardMaterial color="#ff5a1f" emissive="#ff5a1f" emissiveIntensity={0.35} side={THREE.DoubleSide} />
+      {outer && (
+        <mesh geometry={outer}>
+          <meshBasicMaterial color="#1d4ed8" side={THREE.DoubleSide} />
+        </mesh>
+      )}
+      <mesh geometry={inner}>
+        <meshStandardMaterial color={main} emissive={main} emissiveIntensity={0.35} side={THREE.DoubleSide} />
       </mesh>
-      <mesh position={[sx, 0.6 + lift, sz]}>
-        <cylinderGeometry args={[1.6, 1.6, 0.3, 24]} />
-        <meshStandardMaterial color="#111827" />
+      {/* start: white dot with a blue ring; end: coloured dot */}
+      <mesh position={[sx, 0.2 + lift, sz]}>
+        <cylinderGeometry args={[2.1, 2.1, 0.25, 32]} />
+        <meshBasicMaterial color={clean ? '#1d4ed8' : '#111827'} />
       </mesh>
-      <mesh position={[ex, 0.6 + lift, ez]}>
+      <mesh position={[sx, 0.35 + lift, sz]}>
+        <cylinderGeometry args={[1.3, 1.3, 0.25, 32]} />
+        <meshBasicMaterial color="#ffffff" />
+      </mesh>
+      <mesh position={[ex, 0.25 + lift, ez]}>
         <cylinderGeometry args={[1.6, 1.6, 0.3, 24]} />
-        <meshStandardMaterial color="#ff5a1f" />
+        <meshBasicMaterial color={main} />
       </mesh>
     </>
   );
@@ -382,7 +448,9 @@ export default function AreaScene({
   showNames = false,
   showStreets = true,
   route = null,
+  look = 'clean', // 'clean' (street-map look) | 'real' (painted houses, windows)
 }) {
+  const clean = look === 'clean';
   // In Google 3D, pins and the route float a little higher so they clear the real buildings' ground mesh.
   const lift = google ? 1.2 : 0;
   const controls = useRef();
@@ -408,8 +476,8 @@ export default function AreaScene({
       cam.position.set(cx + 14, y + 12, cz + 16);
     } else if (mine) {
       const [cx, cz] = centroid(mine.points);
-      c.target.set(cx, 8, cz);
-      cam.position.set(cx + 70, 60, cz + 90);
+      c.target.set(cx, 4, cz);
+      cam.position.set(cx + 35, 150, cz + 95); // map-like: mostly from above, slightly tilted
     } else {
       c.target.set(0, 0, 0);
       cam.position.set(140, 160, 200);
@@ -421,13 +489,13 @@ export default function AreaScene({
   return (
     <>
       <OrbitControls ref={controls} makeDefault maxPolarAngle={Math.PI / 2.05} minDistance={3} maxDistance={900} />
-      <color attach="background" args={['#dfe9f2']} />
-      <fog attach="fog" args={['#dfe9f2', r * 2.2, r * 5]} />
-      <hemisphereLight args={['#fffaf0', '#9a8f7c', 0.8]} />
+      <color attach="background" args={[clean ? '#eef2f5' : '#dfe9f2']} />
+      <fog attach="fog" args={[clean ? '#eef2f5' : '#dfe9f2', r * 2.2, r * 5]} />
+      <hemisphereLight args={clean ? ['#ffffff', '#d9d6d0', 1.15] : ['#fffaf0', '#9a8f7c', 0.8]} />
       <directionalLight
         position={[120, 200, 80]}
-        intensity={1.3}
-        castShadow
+        intensity={clean ? 0.9 : 1.3}
+        castShadow={!clean}
         shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-r * 1.3}
         shadow-camera-right={r * 1.3}
@@ -444,32 +512,32 @@ export default function AreaScene({
       {!google && (
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} receiveShadow>
           <circleGeometry args={[r * 1.6, 64]} />
-          <meshStandardMaterial color="#d6cdbb" roughness={1} />
+          <meshStandardMaterial color={clean ? '#e8e6e1' : '#d6cdbb'} roughness={1} />
         </mesh>
       )}
 
       {area && (
         <>
           <PlacePins places={places} selectedId={selectedPlace} onSelect={onSelectPlace} showNames={showNames} lift={google ? 14 : 0} />
-          {showStreets && <StreetNames roads={area.roads} />}
-          {route && <RouteLine route={route} lift={lift} />}
+          {showStreets && <StreetNames roads={area.roads} look={google ? 'real' : look} />}
+          {route && <RouteLine route={route} lift={lift} look={google ? 'clean' : look} />}
         </>
       )}
 
       {area && !google && (
         <>
           {area.green.map((g) => (
-            <Flat key={g.id} points={g.points} y={0.01} color="#9cc48a" />
+            <Flat key={g.id} points={g.points} y={0.01} color={clean ? '#c6e7c1' : '#9cc48a'} />
           ))}
           {area.water.map((w) => (
-            <Flat key={w.id} points={w.points} y={0.015} color="#8ec5e8" />
+            <Flat key={w.id} points={w.points} y={0.015} color={clean ? '#a3d3f3' : '#8ec5e8'} />
           ))}
-          <Roads roads={area.roads} />
+          <Roads roads={area.roads} look={look} />
           {others.map((b) => (
-            <Building key={b.id} b={b} pickMode={pickMode} onPick={onPick} />
+            <Building key={b.id} b={b} pickMode={pickMode} onPick={onPick} look={look} />
           ))}
-          {generated.length > 0 && <GeneratedHouses houses={generated} pickMode={pickMode} onPick={onPick} />}
-          <Trees points={area.trees} />
+          {generated.length > 0 && <GeneratedHouses houses={generated} pickMode={pickMode} onPick={onPick} look={look} />}
+          {!clean && <Trees points={area.trees} />}
         </>
       )}
       {area && mine && <MyBuilding b={mine} site={site} zone={zone} lights={lights} outlineOnly={!!google} />}

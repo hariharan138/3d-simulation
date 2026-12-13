@@ -491,3 +491,74 @@ button {
 .area-panel > * {
   flex-shrink: 0;
 }
+
+/* Map-style markers: teardrop pin with its tip on the place, name to the right */
+.gpin-wrap {
+  position: relative;
+  transform: translate(-50%, -100%);
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+
+.gpin {
+  pointer-events: auto;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1.5px solid #fff;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  background: var(--c);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.gpin svg {
+  transform: rotate(45deg);
+}
+
+.gpin-wrap.big .gpin {
+  width: 32px;
+  height: 32px;
+}
+
+.gpin-name {
+  position: absolute;
+  left: calc(100% + 4px);
+  top: 50%;
+  transform: translateY(-60%);
+  white-space: nowrap;
+  font: 600 12px/1.2 system-ui, sans-serif;
+  text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff;
+  pointer-events: none;
+}
+
+.gpin-name.hover-only {
+  display: none;
+}
+
+.gpin-wrap:hover .gpin-name.hover-only {
+  display: block;
+}
+
+.gpin-wrap.big .gpin-name {
+  font-size: 13px;
+}
+
+/* Street names like a street map: grey text with a white halo */
+.street-g {
+  font: 500 11px/1 system-ui, sans-serif;
+  color: #5f6368;
+  white-space: nowrap;
+  letter-spacing: 0.2px;
+  text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff;
+  pointer-events: none;
+}
+
+.small-seg button {
+  padding: 5px 8px;
+  font-size: 13px;
+}

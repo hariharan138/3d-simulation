@@ -34,6 +34,10 @@ Switch to **Building and area** (bottom-left). It loads the real buildings, road
 
 Your location and building are saved in your browser only, not in the repo. **Copy settings** gives you the JSON for `src/data/site.json` if you want it in the code (the repo is public, so only do that if you're fine with the location being public). OpenStreetMap often has the roads here but few of the houses, so empty lots along each street are filled with typical houses (2 to 4 floors, painted walls, roof water tanks); untick **Fill in houses missing from the map** to see only map data. Buildings without height data get an estimated G+1 to G+3 height. If no map server can be reached, sample streets are shown and the panel says so. Map data © OpenStreetMap contributors.
 
+### Map style
+
+**Map** view has two styles: **Clean map** (the default; a familiar street-map look with light grey land, white streets, yellow main roads, plain grey 3D buildings, teardrop place markers with icons, and a blue walking route) and **Realistic** (painted houses with windows, roof water tanks, trees and shadows).
+
 ### Shops, places and walking routes
 
 The area view shows shops, food, health, schools, banks and ATMs, temples and bus stops as coloured pins (from OpenStreetMap; plus Google's if you add a key). Tap a category to hide or show it, and turn on place or street names. Click a pin or a place in the list to draw the walking route along real streets from your building, with distance and time.

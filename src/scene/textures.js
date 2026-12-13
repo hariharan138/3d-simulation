@@ -106,3 +106,29 @@ export const quilt = () =>
       g.fill();
     }
   });
+
+// Small grey anti-skid tiles for the washroom floor (0.3 m tiles).
+export const bathFloor = () =>
+  canvasTex('bathFloor', 128, 128, (g, w, h) => {
+    g.fillStyle = '#9aa0a3';
+    g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 700; i++) {
+      g.fillStyle = `rgba(40,40,45,${Math.random() * 0.12})`;
+      g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+    }
+    g.strokeStyle = '#6f7477';
+    g.lineWidth = 3;
+    g.strokeRect(0, 0, w, h);
+  }, [1, 1]);
+
+// Glossy white wall tiles with a thin blue band, 0.3 m.
+export const bathWall = () =>
+  canvasTex('bathWall', 128, 128, (g, w, h) => {
+    g.fillStyle = '#f4f6f7';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(80,130,170,.15)';
+    g.fillRect(0, h * 0.45, w, h * 0.1);
+    g.strokeStyle = '#c9d0d4';
+    g.lineWidth = 3;
+    g.strokeRect(0, 0, w, h);
+  }, [1, 1]);

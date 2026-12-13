@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import room from '../data/room.json';
-import { ClosetOpening, Door, FurniturePiece, Switchboard, Window } from './Furniture.jsx';
+import { Door, FurniturePiece, Switchboard, Window } from './Furniture.jsx';
+import Washroom from './Washroom.jsx';
 import { CeilingFan, TubeLight } from './Fixtures.jsx';
 import { PhotoMaterial } from './FitModel.jsx';
 import { PHOTO_TEXTURES } from './assets.js';
@@ -17,7 +18,8 @@ const opening = (id) => room.openings.find((o) => o.id === id);
 const fixture = (id) => room.fixtures.find((f) => f.id === id);
 
 // Opening rectangles, along the wall (s) and up (y).
-const CLOSET = { s0: opening('closet_opening').x[0], s1: opening('closet_opening').x[1], y0: opening('closet_opening').y[0], y1: opening('closet_opening').y[1] };
+const WASHROOM_DOOR = { s0: opening('washroom_door').x[0], s1: opening('washroom_door').x[1], y0: opening('washroom_door').y[0], y1: opening('washroom_door').y[1] };
+const WR = room.washroom;
 const DOOR = { s0: opening('door').z[0], s1: opening('door').z[1], y0: opening('door').y[0], y1: opening('door').y[1] };
 const WINDOW = { s0: opening('window').x[0], s1: opening('window').x[1], y0: opening('window').y[0], y1: opening('window').y[1] };
 
@@ -64,15 +66,16 @@ export default function RoomModel({ zone, lights }) {
     return s;
   }, []);
 
-  const angled = room.uncertain[0];
-  const [ax0, az0] = angled.from;
-  const [ax1, az1] = angled.to;
+  const angled = room.uncertain?.[0];
+  const [ax0, az0] = angled?.from ?? [0, 0];
+  const [ax1, az1] = angled?.to ?? [0, 0];
   const dx = ax1 - ax0;
   const dz = az1 - az0;
   const panelLen = Math.hypot(dx, dz);
   const panelAngle = Math.atan2(dz, dx);
 
   const sw = fixture('switchboard');
+  const sw2 = fixture('switchboard_2');
   const fan = fixture('ceiling_fan');
   const tube = fixture('tube_light');
   const floorPhoto = PHOTO_TEXTURES.floor;
@@ -93,16 +96,26 @@ export default function RoomModel({ zone, lights }) {
       {/* Walls, following the floor outline */}
       <Wall axis="x" fixed={0} start={0} end={2.75} />
       <Wall axis="z" fixed={2.75} start={0} end={1.0} />
-      <Wall axis="x" fixed={1.0} start={2.75} end={4.15} opening={CLOSET} />
+      <Wall axis="x" fixed={1.0} start={2.75} end={4.15} opening={WASHROOM_DOOR} />
       <Wall axis="z" fixed={4.15} start={1.0} end={4.1} opening={DOOR} />
       <Wall axis="x" fixed={4.1} start={0} end={4.15} opening={WINDOW} />
       <Wall axis="z" fixed={0} start={0} end={4.1} />
 
-      {/* Door, closet opening, window and switchboard */}
+      {/* Washroom walls (behind the notch): back, right, and the left side past the room's back wall */}
+      {WR && (
+        <>
+          <Wall axis="x" fixed={WR.z[0]} start={WR.x[0]} end={WR.x[1]} />
+          <Wall axis="z" fixed={WR.x[1]} start={WR.z[0]} end={1.0} />
+          {WR.z[0] < 0 && <Wall axis="z" fixed={WR.x[0]} start={WR.z[0]} end={0} />}
+        </>
+      )}
+
+      {/* Door, washroom, window and switchboards */}
       <Door z0={DOOR.s0} z1={DOOR.s1} h={DOOR.y1} />
-      <ClosetOpening x0={CLOSET.s0} x1={CLOSET.s1} h={CLOSET.y1} />
+      {WR && <Washroom zone={zone} h={WASHROOM_DOOR.y1} doorX={[WASHROOM_DOOR.s0, WASHROOM_DOOR.s1]} />}
       <Window x0={WINDOW.s0} x1={WINDOW.s1} y0={WINDOW.y0} y1={WINDOW.y1} />
       <Switchboard pos={sw.pos} />
+      {sw2 && <Switchboard pos={sw2.pos} facing="-x" />}
 
       {/* Fan runs while someone is in the room; the tube light follows the Lights stat */}
       {fan && <CeilingFan pos={fan.pos} spinning={occupied} />}
@@ -117,14 +130,16 @@ export default function RoomModel({ zone, lights }) {
         <FurniturePiece key={o.id} o={o} zone={zone} />
       ))}
 
-      {/* Uncertain tall panel (likely an open door leaf) */}
-      <Box
-        size={[panelLen, 2.0, 0.04]}
-        position={[(ax0 + ax1) / 2, 1.0, (az0 + az1) / 2]}
-        rotationY={-panelAngle}
-        color="#8c7a68"
-        opacity={0.35}
-      />
+      {/* Uncertain tall panel, only if room.json lists one */}
+      {angled && (
+        <Box
+          size={[panelLen, 2.0, 0.04]}
+          position={[(ax0 + ax1) / 2, 1.0, (az0 + az1) / 2]}
+          rotationY={-panelAngle}
+          color="#8c7a68"
+          opacity={0.35}
+        />
+      )}
     </group>
   );
 }

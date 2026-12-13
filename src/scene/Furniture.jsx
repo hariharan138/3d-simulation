@@ -24,18 +24,21 @@ const BASE = {
   pink_cushion: [2.25, 0.05, 1.875],
   black_device: [1.45, 0.025, 2.275],
   chair_2: [3.4, 0.425, 2.725],
-  white_stand: [3.925, 0.475, 3.075],
-  black_container: [3.95, 1.125, 3.0],
+  washing_machine: [3.925, 0.475, 3.075],
+  air_fryer: [3.95, 1.11, 3.05],
+  fridge: [3.79, 0.575, 3.735],
+  loft: [3.85, 2.185, 3.3],
+  badminton_racket: [4.07, 1.7, 3.7],
   door_mat: [3.8, 0.005, 2.375],
   towels: [4.125, 1.175, 1.475],
   hanging_bag: [2.35, 1.6, 4.05],
 };
 
-const STEEL = { color: '#9aa0a6', metalness: 0.7, roughness: 0.35 };
-const FRAME = '#4a2f1f';
+export const STEEL = { color: '#9aa0a6', metalness: 0.7, roughness: 0.35 };
+export const FRAME = '#4a2f1f';
 
 // ---------- primitives ----------
-function Mat({ c = '#999999', rough = 0.85, ...rest }) {
+export function Mat({ c = '#999999', rough = 0.85, ...rest }) {
   return <meshStandardMaterial color={c} roughness={rough} {...rest} />;
 }
 
@@ -47,7 +50,7 @@ function Surface({ surface, ...m }) {
 }
 
 // Box from ranges: r = [x0, x1, y0, y1, z0, z1]
-function B({ r: [x0, x1, y0, y1, z0, z1], rotY = 0, ...m }) {
+export function B({ r: [x0, x1, y0, y1, z0, z1], rotY = 0, ...m }) {
   return (
     <mesh position={[(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]} rotation={[0, rotY, 0]} castShadow receiveShadow>
       <boxGeometry args={[x1 - x0, y1 - y0, z1 - z0]} />
@@ -57,7 +60,7 @@ function B({ r: [x0, x1, y0, y1, z0, z1], rotY = 0, ...m }) {
 }
 
 // Rounded box from ranges, for soft things (mattress, pillows, cushions).
-function RB({ r: [x0, x1, y0, y1, z0, z1], radius = 0.03, ...m }) {
+export function RB({ r: [x0, x1, y0, y1, z0, z1], radius = 0.03, ...m }) {
   return (
     <RoundedBox
       args={[x1 - x0, y1 - y0, z1 - z0]}
@@ -73,7 +76,7 @@ function RB({ r: [x0, x1, y0, y1, z0, z1], radius = 0.03, ...m }) {
 }
 
 // Eases a value toward a goal each frame (used for doors that open).
-function useEase(goal, rate = 3) {
+export function useEase(goal, rate = 3) {
   const v = useRef(goal);
   return (dt) => {
     v.current += (goal - v.current) * Math.min(1, dt * rate);
@@ -81,7 +84,7 @@ function useEase(goal, rate = 3) {
   };
 }
 
-function Cyl({ p, rad, h, rot = [0, 0, 0], rTop, ...m }) {
+export function Cyl({ p, rad, h, rot = [0, 0, 0], rTop, ...m }) {
   return (
     <mesh position={p} rotation={rot} castShadow receiveShadow>
       <cylinderGeometry args={[rTop ?? rad, rad, h, 24]} />
@@ -91,7 +94,7 @@ function Cyl({ p, rad, h, rot = [0, 0, 0], rTop, ...m }) {
 }
 
 // Squashed sphere, for soft things (bags, blankets, pillows, clothes).
-function Blob({ p, s, ...m }) {
+export function Blob({ p, s, ...m }) {
   return (
     <mesh position={p} scale={s} castShadow receiveShadow>
       <sphereGeometry args={[1, 20, 14]} />
@@ -309,21 +312,85 @@ function BlackDevice() {
   );
 }
 
-function WhiteStand() {
+// Semi-automatic top-load washing machine: white body, maroon base, wash + spin lids, knobs at the back.
+function WashingMachine() {
   return (
     <>
-      <B r={[3.7, 4.15, 0, 0.95, 2.7, 3.45]} c="#f7f7f5" rough={0.35} />
-      <B r={[3.69, 3.7, 0.1, 0.85, 2.78, 3.37]} c="#e3e3e0" rough={0.35} />
+      <RB r={[3.66, 4.08, 0, 0.12, 2.7, 3.45]} radius={0.03} c="#5a1f22" rough={0.5} />
+      <RB r={[3.66, 4.08, 0.1, 0.92, 2.7, 3.45]} radius={0.04} c="#f6f6f3" rough={0.3} />
+      {/* lids: wash (larger) and spin */}
+      <RB r={[3.69, 3.96, 0.915, 0.95, 2.73, 3.12]} radius={0.012} c="#ecece8" rough={0.25} />
+      <RB r={[3.69, 3.96, 0.915, 0.95, 3.14, 3.42]} radius={0.012} c="#dfe3e6" rough={0.2} />
+      {/* control panel with knobs along the back */}
+      <RB r={[3.96, 4.08, 0.92, 1.0, 2.72, 3.43]} radius={0.02} c="#ffffff" rough={0.3} />
+      {[2.82, 2.95, 3.3].map((z) => (
+        <Cyl key={z} p={[4.0, 1.015, z]} rad={0.025} h={0.03} c="#9aa3ab" metalness={0.4} rough={0.3} />
+      ))}
+      {/* label sticker and drain hose */}
+      <B r={[3.655, 3.66, 0.45, 0.7, 2.85, 3.05]} c="#c9cdd1" rough={0.6} />
+      <Cyl p={[3.64, 0.32, 2.74]} rad={0.018} h={0.5} c="#d8d8d8" rough={0.6} />
+      <Cyl p={[3.5, 0.03, 2.74]} rad={0.018} h={0.28} rot={[0, 0, Math.PI / 2]} c="#d8d8d8" rough={0.6} />
     </>
   );
 }
 
-function BlackContainer() {
+// Air fryer: rounded black body, silver dial, basket handle facing into the room.
+function AirFryer() {
   return (
     <>
-      <Cyl p={[3.95, 1.115, 3.0]} rad={0.1} h={0.33} c="#141414" rough={0.4} />
-      <Cyl p={[3.95, 1.295, 3.0]} rad={0.05} h={0.03} c="#333333" />
+      <Cyl p={[3.95, 1.11, 3.05]} rad={0.13} rTop={0.12} h={0.3} c="#18181a" rough={0.35} />
+      <Cyl p={[3.95, 1.265, 3.05]} rad={0.11} h={0.012} c="#2a2a2d" rough={0.3} />
+      <Cyl p={[3.825, 1.17, 3.05]} rad={0.028} h={0.025} rot={[0, 0, Math.PI / 2]} c="#c9ccd0" metalness={0.8} rough={0.25} />
+      <B r={[3.78, 3.83, 1.0, 1.05, 3.0, 3.1]} c="#111111" rough={0.4} />
     </>
+  );
+}
+
+// Single-door fridge, dark brown gloss, handle on the left of the door, bottle on top.
+function Fridge() {
+  return (
+    <>
+      <B r={[3.5, 4.08, 0, 0.07, 3.47, 4.0]} c="#1c1c1c" rough={0.6} />
+      <RB r={[3.52, 4.08, 0.06, 1.15, 3.47, 4.0]} radius={0.025} c="#4a2a26" metalness={0.25} rough={0.3} />
+      {/* door */}
+      <RB r={[3.49, 3.53, 0.08, 1.13, 3.48, 3.99]} radius={0.015} c="#552f2a" metalness={0.25} rough={0.28} />
+      <B r={[3.475, 3.49, 0.55, 0.9, 3.51, 3.53]} c="#2a1a18" rough={0.4} />
+      {/* energy-label sticker */}
+      <B r={[3.485, 3.49, 0.92, 1.02, 3.75, 3.83]} c="#e5c43a" rough={0.6} />
+      {/* water bottle */}
+      <Cyl p={[3.75, 1.27, 3.85]} rad={0.035} h={0.22} c="#d9eef5" transparent opacity={0.6} rough={0.1} />
+      <Cyl p={[3.75, 1.39, 3.85]} rad={0.015} h={0.03} c="#e8e8e8" />
+    </>
+  );
+}
+
+// Concrete loft shelf high on the right wall, with boxes on it.
+function Loft() {
+  return (
+    <>
+      <B r={[3.6, 4.1, 2.15, 2.22, 2.5, 4.1]} c="#ece9e3" rough={0.9} />
+      <B r={[3.65, 4.05, 2.22, 2.5, 2.6, 3.05]} c="#b08a5a" />
+      <B r={[3.68, 4.05, 2.22, 2.42, 3.15, 3.7]} c="#1f1f22" />
+      <B r={[3.7, 4.05, 2.22, 2.36, 3.8, 4.05]} c="#c49a62" />
+    </>
+  );
+}
+
+// Badminton racket hanging flat on the right wall.
+function BadmintonRacket() {
+  return (
+    <group position={[4.07, 0, 3.7]} rotation={[0, Math.PI / 2, 0]}>
+      <mesh position={[0, 1.88, 0]} scale={[1, 1.3, 1]}>
+        <torusGeometry args={[0.1, 0.008, 8, 40]} />
+        <Mat c="#c0392b" rough={0.4} />
+      </mesh>
+      <mesh position={[0, 1.88, -0.002]} scale={[1, 1.3, 1]}>
+        <circleGeometry args={[0.095, 32]} />
+        <Mat c="#f2f2f2" transparent opacity={0.35} side={THREE.DoubleSide} />
+      </mesh>
+      <Cyl p={[0, 1.6, 0]} rad={0.006} h={0.3} c="#2f6eb5" />
+      <Cyl p={[0, 1.4, 0]} rad={0.014} h={0.12} c="#111111" />
+    </group>
   );
 }
 
@@ -368,8 +435,11 @@ const PIECES = {
       <Blob p={[-0.08, 0.64, 0]} s={[0.12, 0.06, 0.12]} c="#8b2f3a" rough={1} />
     </PlasticChair>
   ),
-  white_stand: WhiteStand,
-  black_container: BlackContainer,
+  washing_machine: WashingMachine,
+  air_fryer: AirFryer,
+  fridge: Fridge,
+  loft: Loft,
+  badminton_racket: BadmintonRacket,
   door_mat: DoorMat,
   towels: Towels,
   hanging_bag: HangingBag,
@@ -415,34 +485,6 @@ export function Door({ z0, z1, h }) {
   );
 }
 
-export function ClosetOpening({ x0, x1, h }) {
-  const clothes = [
-    [0.1, '#5a7fa8', 1.0],
-    [0.23, '#222428', 1.15],
-    [0.35, '#8db1d1', 0.95],
-    [0.47, '#3a3a40', 1.2],
-    [0.59, '#6b86a3', 1.0],
-    [0.68, '#8a2633', 1.3],
-  ];
-  return (
-    <>
-      <B r={[x0 - 0.05, x0, 0, h + 0.06, 0.94, 1.06]} c={FRAME} rough={0.6} />
-      <B r={[x1, x1 + 0.05, 0, h + 0.06, 0.94, 1.06]} c={FRAME} rough={0.6} />
-      <B r={[x0 - 0.05, x1 + 0.05, h, h + 0.06, 0.94, 1.06]} c={FRAME} rough={0.6} />
-      {/* dark recess behind the opening */}
-      <B r={[x0, x1, 0, h, 0.4, 0.42]} c="#2a2523" />
-      <B r={[x0, x1, 0, 0.01, 0.42, 0.95]} c="#3a3430" />
-      <B r={[x0, x0 + 0.02, 0, h, 0.42, 0.95]} c="#2a2523" />
-      <B r={[x1 - 0.02, x1, 0, h, 0.42, 0.95]} c="#2a2523" />
-      {/* rail and hanging clothes */}
-      <Cyl p={[(x0 + x1) / 2, 1.85, 0.72]} rad={0.012} h={x1 - x0} rot={[0, 0, Math.PI / 2]} {...STEEL} c={STEEL.color} />
-      {clothes.map(([dx, c, y0]) => (
-        <B key={dx} r={[x0 + dx - 0.05, x0 + dx + 0.05, y0, 1.82, 0.62, 0.82]} c={c} rough={1} />
-      ))}
-    </>
-  );
-}
-
 function CurtainHalf({ x0, x1 }) {
   const t = useMemo(curtain, []);
   const geo = useMemo(() => {
@@ -480,13 +522,15 @@ export function Window({ x0, x1, y0, y1 }) {
   );
 }
 
-export function Switchboard({ pos: [x, y, z] }) {
+// Switch plate. facing '+z' for the notch wall, '-x' for the right wall.
+export function Switchboard({ pos: [x, y, z], facing = '+z' }) {
+  const rotY = facing === '-x' ? -Math.PI / 2 : 0;
   return (
-    <>
-      <B r={[x - 0.1, x + 0.1, y - 0.06, y + 0.06, z + 0.05, z + 0.07]} c="#fafafa" rough={0.3} />
+    <group position={[x, y, z]} rotation={[0, rotY, 0]}>
+      <B r={[-0.1, 0.1, -0.06, 0.06, 0.05, 0.07]} c="#fafafa" rough={0.3} />
       {[-0.06, -0.02, 0.02].map((dx) => (
-        <B key={dx} r={[x + dx - 0.012, x + dx + 0.012, y - 0.02, y + 0.02, z + 0.07, z + 0.076]} c="#333333" />
+        <B key={dx} r={[dx - 0.012, dx + 0.012, -0.02, 0.02, 0.07, 0.076]} c="#333333" />
       ))}
-    </>
+    </group>
   );
 }

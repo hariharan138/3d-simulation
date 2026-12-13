@@ -61,13 +61,34 @@ const rand = (id) => {
   return x - Math.floor(x);
 };
 
-function buildingHeight(tags, id) {
+function area(points) {
+  let a = 0;
+  for (let i = 0; i < points.length; i++) {
+    const [x0, z0] = points[i];
+    const [x1, z1] = points[(i + 1) % points.length];
+    a += x0 * z1 - x1 * z0;
+  }
+  return Math.abs(a) / 2;
+}
+
+function buildingHeight(tags, id, points) {
   const h = parseFloat(tags.height);
   if (Number.isFinite(h) && h > 0) return { height: h, estimated: false };
   const lv = parseFloat(tags['building:levels']);
-  if (Number.isFinite(lv) && lv > 0) return { height: lv * 3.2, estimated: false };
-  // Untagged: typical Banashankari houses are G+1 to G+3.
-  return { height: (2 + Math.floor(rand(id) * 3)) * 3.2, estimated: true };
+  if (Number.isFinite(lv) && lv > 0) return { height: lv * 3.2 + 0.9, estimated: false };
+  // No height on the map: guess floors from the footprint, as in Bengaluru's residential areas —
+  // small plots are G+1/G+2 houses, bigger footprints are apartment blocks.
+  const a = area(points);
+  const r = rand(id);
+  let floors;
+  if (a < 70) floors = 2 + (r < 0.4 ? 1 : 0);
+  else if (a < 150) floors = 3 + (r < 0.35 ? 1 : 0);
+  else if (a < 300) floors = 3 + Math.floor(r * 2.5);
+  else if (a < 700) floors = 4 + Math.floor(r * 2);
+  else floors = 4 + Math.floor(r * 3);
+  if (tags.building === 'apartments') floors = Math.max(floors, 4);
+  if (['shed', 'garage', 'roof', 'hut', 'kiosk', 'service'].includes(tags.building)) floors = 1;
+  return { height: floors * 3.2 + 0.9, estimated: true, area: a };
 }
 
 // Place categories shown as pins (shared with Google places in places.js).
@@ -128,7 +149,7 @@ export function parse(json, center) {
       if (e.tags && (t.shop || t.amenity)) addPlace(`w${e.id}`, t, centroid(p));
       if (t.building) {
         if (p.length < 4) continue;
-        out.buildings.push({ id: `w${e.id}`, name: t.name || t['addr:housename'] || '', points: p, ...buildingHeight(t, e.id) });
+        out.buildings.push({ id: `w${e.id}`, name: t.name || t['addr:housename'] || '', points: p, ...buildingHeight(t, e.id, p) });
       } else if (t.highway) {
         out.roads.push({ id: `w${e.id}`, kind: t.highway, name: t.name || '', width: ROAD_WIDTH[t.highway] ?? 4, points: p });
       } else if (t.natural === 'water') {
@@ -143,7 +164,7 @@ export function parse(json, center) {
         const w = ways.get(m.ref);
         const p = w ? pts(w) : [];
         if (p.length >= 4)
-          out.buildings.push({ id: `r${e.id}_${m.ref}`, name: t.name || '', points: p, ...buildingHeight(t, e.id) });
+          out.buildings.push({ id: `r${e.id}_${m.ref}`, name: t.name || '', points: p, ...buildingHeight(t, e.id, p) });
       }
     } else if (e.type === 'node' && t.natural === 'tree') {
       out.trees.push(proj([e.lon, e.lat]));
@@ -156,7 +177,7 @@ export function parse(json, center) {
 
 const cacheKey = (c, r) => `osm2:${c.lat.toFixed(5)},${c.lng.toFixed(5)},${r}`;
 
-export async function loadArea(center, radius, { signal } = {}) {
+export async function loadArea(center, radius, { signal, onProgress } = {}) {
   try {
     const hit = localStorage.getItem(cacheKey(center, radius));
     if (hit) return parse(JSON.parse(hit), center);
@@ -164,7 +185,12 @@ export async function loadArea(center, radius, { signal } = {}) {
     /* storage unavailable */
   }
   let lastErr;
-  for (const url of ENDPOINTS) {
+  const tries = ENDPOINTS.flatMap((url) => [url, url]); // each server twice, with a pause before the retry
+  for (let i = 0; i < tries.length; i++) {
+    const url = tries[i];
+    if (i % 2 === 1) await new Promise((res) => setTimeout(res, 2000 + 1000 * i));
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+    onProgress?.(`Loading the map (server ${Math.floor(i / 2) + 1} of ${ENDPOINTS.length}${i % 2 ? ', retry' : ''})…`);
     try {
       const res = await fetch(url, {
         method: 'POST',

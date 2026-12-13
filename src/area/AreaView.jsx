@@ -4,7 +4,7 @@ import AreaScene from './AreaScene.jsx';
 import { CATEGORIES, centroid, loadArea } from './osm.js';
 import { loadGooglePlaces } from './places.js';
 import { buildGraph, walkRoute } from './route.js';
-import { fillHouses, sampleArea } from './fill.js';
+import { fillHouses, sampleArea, streetTrees } from './fill.js';
 import { useSite } from './useSite.js';
 
 // Accepts "12.9241, 77.5512" or a Google Maps link containing @lat,lng or ?q=lat,lng.
@@ -83,7 +83,7 @@ export default function AreaView({ zone, lights }) {
     const ctl = new AbortController();
     setError('');
     setStatus('Loading the map from OpenStreetMap…');
-    loadArea(site.center, site.radius, { signal: ctl.signal })
+    loadArea(site.center, site.radius, { signal: ctl.signal, onProgress: setStatus })
       .then((a) => {
         setRaw(a);
         setStatus(`From OpenStreetMap: ${a.buildings.length} buildings, ${a.roads.length} roads, ${a.trees.length} trees.`);
@@ -99,12 +99,16 @@ export default function AreaView({ zone, lights }) {
   }, [site.center.lat, site.center.lng, site.radius, reload]);
 
   // Fill empty lots along the streets with typical houses (OpenStreetMap often lacks them here).
-  const fill = site.fillHouses !== false;
+  // By default this happens only where the map is thin; where every building is mapped (as around
+  // RBI Colony) the real footprints are used as they are.
+  const fill = site.fillHouses ?? (raw ? raw.buildings.length < 120 : false);
   const area = useMemo(() => {
     if (!raw) return null;
-    if (!fill) return raw;
-    const extra = fillHouses(raw, site.radius, `${site.center.lat},${site.center.lng}`);
-    return { ...raw, buildings: [...raw.buildings, ...extra], filled: extra.length };
+    const seed = `${site.center.lat},${site.center.lng}`;
+    const extra = fill ? fillHouses(raw, site.radius, seed) : [];
+    const withHouses = { ...raw, buildings: [...raw.buildings, ...extra], filled: extra.length };
+    // Street trees are placed after the houses so they stay on the pavements.
+    return { ...withHouses, streetTrees: streetTrees(withHouses, site.radius, seed) };
   }, [raw, fill, site.radius, site.center.lat, site.center.lng]);
 
   // If your building isn't on OpenStreetMap, a plain footprint is placed at the coordinates you entered.

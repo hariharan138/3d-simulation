@@ -171,3 +171,40 @@ export function sampleArea(radius) {
   for (let i = 0; i < 60; i++) area.trees.push([(r() - 0.5) * radius * 1.8, (r() - 0.5) * radius * 1.8]);
   return area;
 }
+
+// Street trees along residential roads (Bengaluru streets are tree-lined), kept off buildings and roads.
+export function streetTrees(area, radius, seedText = '') {
+  const rand = rng(hash(`trees${seedText}`));
+  const taken = new Grid(16);
+  for (const b of area.buildings) taken.add(bbox(b.points), { box: bbox(b.points) });
+  const roadGrid = new Grid(20);
+  for (const r of area.roads)
+    for (let i = 0; i < r.points.length - 1; i++) roadGrid.add(bbox([r.points[i], r.points[i + 1]]), { a: r.points[i], b: r.points[i + 1], hw: r.width / 2 });
+  const out = [];
+  for (const r of area.roads) {
+    if (!STREETS.has(r.kind)) continue;
+    for (let i = 0; i < r.points.length - 1 && out.length < 900; i++) {
+      const [ax, az] = r.points[i];
+      const [bx, bz] = r.points[i + 1];
+      const len = Math.hypot(bx - ax, bz - az);
+      const ux = (bx - ax) / (len || 1);
+      const uz = (bz - az) / (len || 1);
+      for (let t = 6 + rand() * 10; t < len - 4; t += 16 + rand() * 14) {
+        const side = rand() < 0.5 ? 1 : -1;
+        const off = r.width / 2 + 1.3;
+        const x = ax + ux * t - uz * off * side;
+        const z = az + uz * t + ux * off * side;
+        if (Math.hypot(x, z) > radius) continue;
+        const box = [x - 1.5, z - 1.5, x + 1.5, z + 1.5];
+        let ok = true;
+        for (const it of taken.near(box)) if (overlap(box, it.box)) { ok = false; break; }
+        if (!ok) continue;
+        for (const sg of roadGrid.near(box)) if (segDist(x, z, sg.a, sg.b) < sg.hw + 0.6) { ok = false; break; }
+        if (!ok) continue;
+        taken.add(box, { box });
+        out.push([x, z, 0.8 + rand() * 0.6]);
+      }
+    }
+  }
+  return out;
+}

@@ -241,6 +241,64 @@ function MyBuilding({ b, site, zone, lights, outlineOnly }) {
   );
 }
 
+// Water tank and staircase room on flat roofs of real (map) buildings, as on most Bengaluru houses.
+function RoofDetails({ buildings }) {
+  const stairs = useRef();
+  const tanks = useRef();
+  const items = useMemo(
+    () =>
+      buildings
+        .filter((b) => b.height > 5 && b.points.length >= 4)
+        .map((b) => {
+          const [cx, cz] = centroid(b.points);
+          // longest edge gives the building's direction
+          let best = 0;
+          let ang = 0;
+          for (let i = 0; i < b.points.length - 1; i++) {
+            const [x0, z0] = b.points[i];
+            const [x1, z1] = b.points[i + 1];
+            const L = Math.hypot(x1 - x0, z1 - z0);
+            if (L > best) {
+              best = L;
+              ang = Math.atan2(z1 - z0, x1 - x0);
+            }
+          }
+          return { cx, cz, h: b.height, ang, big: (b.area ?? 100) > 60 };
+        }),
+    [buildings],
+  );
+  useEffect(() => {
+    if (!stairs.current || !tanks.current) return;
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const one = new THREE.Vector3(1, 1, 1);
+    items.forEach((it, i) => {
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -it.ang);
+      m.compose(new THREE.Vector3(it.cx, it.h + 1.2, it.cz), q, it.big ? one : new THREE.Vector3(0.001, 0.001, 0.001));
+      stairs.current.setMatrixAt(i, m);
+      const dx = Math.cos(it.ang) * 2.4;
+      const dz = Math.sin(it.ang) * 2.4;
+      m.makeTranslation(it.cx + dx, it.h + 0.75, it.cz + dz);
+      tanks.current.setMatrixAt(i, m);
+    });
+    stairs.current.instanceMatrix.needsUpdate = true;
+    tanks.current.instanceMatrix.needsUpdate = true;
+  }, [items]);
+  if (!items.length) return null;
+  return (
+    <>
+      <instancedMesh ref={stairs} args={[undefined, undefined, items.length]} castShadow receiveShadow>
+        <boxGeometry args={[2.6, 2.4, 2.4]} />
+        <meshStandardMaterial color="#e6dfd2" roughness={0.95} />
+      </instancedMesh>
+      <instancedMesh ref={tanks} args={[undefined, undefined, items.length]} castShadow>
+        <cylinderGeometry args={[0.65, 0.65, 1.5, 14]} />
+        <meshStandardMaterial color="#1d1f22" roughness={0.6} />
+      </instancedMesh>
+    </>
+  );
+}
+
 function Trees({ points }) {
   const ref = useRef();
   const trunks = useRef();
@@ -248,9 +306,10 @@ function Trees({ points }) {
     if (!ref.current || !trunks.current) return;
     const m = new THREE.Matrix4();
     points.forEach(([x, z], i) => {
-      m.makeTranslation(x, 4.4, z);
+      const s = points[i][2] ?? 1;
+      m.makeScale(s, s, s).setPosition(x, 4.4 * s, z);
       ref.current.setMatrixAt(i, m);
-      m.makeTranslation(x, 1.5, z);
+      m.makeScale(s, s, s).setPosition(x, 1.5 * s, z);
       trunks.current.setMatrixAt(i, m);
     });
     ref.current.instanceMatrix.needsUpdate = true;
@@ -485,6 +544,7 @@ export default function AreaScene({
     c.update();
   }, [mine, focus, site.myFloor, site.floorHeight, site.room.offset]);
 
+  const treePoints = useMemo(() => (area ? [...area.trees, ...(area.streetTrees ?? [])] : []), [area]);
   const r = site.radius;
   return (
     <>
@@ -537,7 +597,8 @@ export default function AreaScene({
             <Building key={b.id} b={b} pickMode={pickMode} onPick={onPick} look={look} />
           ))}
           {generated.length > 0 && <GeneratedHouses houses={generated} pickMode={pickMode} onPick={onPick} look={look} />}
-          {!clean && <Trees points={area.trees} />}
+          {!clean && <Trees points={treePoints} />}
+          {!clean && <RoofDetails buildings={others} />}
         </>
       )}
       {area && mine && <MyBuilding b={mine} site={site} zone={zone} lights={lights} outlineOnly={!!google} />}

@@ -1,12 +1,15 @@
-import { useMemo } from 'react';
+import { useContext, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { useFrame } from '@react-three/fiber';
 import room from '../data/room.json';
+import { BuildContext } from './BuildContext.js';
 
 // Builds the room from src/data/room.json (units: metres, origin at back-left floor corner).
 const WALL_T = 0.1;
 const H = room.ceiling_height;
 const WALL_COLOR = '#f7f3ec';
 const WALL_OPACITY = 0.35; // see-through so the furniture stays visible
+const CENTER = [2.07, 0.9, 2.05]; // room centre; objects rise outward from here
 
 const OBJECT_COLORS = {
   wardrobe: '#f5f5f5',
@@ -35,9 +38,24 @@ const CLOSET = { s0: opening('closet_opening').x[0], s1: opening('closet_opening
 const DOOR = { s0: opening('door').z[0], s1: opening('door').z[1], y0: opening('door').y[0], y1: opening('door').y[1] };
 const WINDOW = { s0: opening('window').x[0], s1: opening('window').x[1], y0: opening('window').y[0], y1: opening('window').y[1] };
 
+// A box that rises out of the floor during the build animation. Objects nearer the
+// centre start first, so the room builds outward from the middle.
 function Box({ size, position, color, rotationY = 0, opacity = 1 }) {
+  const ref = useRef();
+  const build = useContext(BuildContext);
+  const dist = Math.hypot(position[0] - CENTER[0], position[2] - CENTER[2]);
+  const delay = Math.min(0.5, (dist / 6) * 0.5);
+
+  useFrame(() => {
+    if (!build || !ref.current) return;
+    const p = Math.min(1, Math.max(0, (build.t - delay) / 0.5));
+    const e = 1 - Math.pow(1 - p, 3); // ease-out
+    ref.current.scale.y = Math.max(0.001, e);
+    ref.current.position.y = position[1] - size[1] / 2 + (size[1] * e) / 2;
+  });
+
   return (
-    <mesh position={position} rotation={[0, rotationY, 0]} castShadow receiveShadow>
+    <mesh ref={ref} position={position} rotation={[0, rotationY, 0]} castShadow receiveShadow>
       <boxGeometry args={size} />
       <meshStandardMaterial color={color} transparent={opacity < 1} opacity={opacity} />
     </mesh>
@@ -56,7 +74,7 @@ function wallPieces(start, end, o) {
   return pieces.filter((p) => p.s1 - p.s0 > 1e-3 && p.y1 - p.y0 > 1e-3);
 }
 
-// Wall running along X at height-line z = fixed, or along Z at x = fixed.
+// Wall running along X at z = fixed, or along Z at x = fixed.
 function Wall({ axis, fixed, start, end, opening: o }) {
   return wallPieces(start, end, o).map((p, i) => {
     const mid = (p.y0 + p.y1) / 2;

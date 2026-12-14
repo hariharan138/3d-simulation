@@ -4,6 +4,7 @@ import StatPanels from './components/StatPanels.jsx';
 import PlaybackBar from './components/PlaybackBar.jsx';
 import CameraToolbar from './components/CameraToolbar.jsx';
 import RoomScene from './scene/RoomScene.jsx';
+import AreaView from './area/AreaView.jsx';
 import { useSimulation } from './hooks/useSimulation.js';
 
 const TOUR_CAPTIONS = [
@@ -17,6 +18,7 @@ const TOUR_CAPTIONS = [
 
 export default function App() {
   const sim = useSimulation();
+  const [view, setView] = useState('room'); // 'room' | 'area'
   const [cameraMode, setCameraMode] = useState('isometric');
   const [isNight, setIsNight] = useState(false);
   const [replayKey, setReplayKey] = useState(0);
@@ -45,30 +47,45 @@ export default function App() {
 
   return (
     <section className="stage">
-      <div className="canvas-wrap">
-        <Canvas shadows camera={{ position: [8.1, 7, 8.05], fov: 40 }}>
-          <RoomScene
-            zone={sim.zone}
-            cameraMode={cameraMode}
-            isNight={isNight}
-            tour={tour}
-            tourOn={tourOn}
-            replayKey={replayKey}
-          />
-        </Canvas>
-      </div>
-      <StatPanels stats={sim.stats} />
-      <CameraToolbar mode={cameraMode} onChange={setCameraMode} />
-      <div className="scene-controls">
-        <button className={isNight ? 'active' : ''} onClick={() => setIsNight((n) => !n)}>
-          {isNight ? 'Day' : 'Night'}
+      {view === 'room' ? (
+        <>
+          <div className="canvas-wrap">
+            <Canvas shadows camera={{ position: [8.1, 7, 8.05], fov: 40 }}>
+              <RoomScene
+                zone={sim.zone}
+                cameraMode={cameraMode}
+                lights={sim.stats.lights}
+                isNight={isNight}
+                tour={tour}
+                tourOn={tourOn}
+                replayKey={replayKey}
+              />
+            </Canvas>
+          </div>
+          <StatPanels stats={sim.stats} />
+          <CameraToolbar mode={cameraMode} onChange={setCameraMode} />
+          <div className="scene-controls">
+            <button className={isNight ? 'active' : ''} onClick={() => setIsNight((n) => !n)}>
+              {isNight ? 'Day' : 'Night'}
+            </button>
+            <button onClick={() => setReplayKey((k) => k + 1)}>Replay build</button>
+            <button onClick={startTour} disabled={tourOn}>
+              Tour
+            </button>
+          </div>
+          {caption && <div className="tour-caption">{caption}</div>}
+        </>
+      ) : (
+        <AreaView zone={sim.zone} lights={sim.stats.lights} />
+      )}
+      <div className="view-toggle" role="group" aria-label="View">
+        <button className={view === 'room' ? 'active' : ''} onClick={() => setView('room')}>
+          Room
         </button>
-        <button onClick={() => setReplayKey((k) => k + 1)}>Replay build</button>
-        <button onClick={startTour} disabled={tourOn}>
-          Tour
+        <button className={view === 'area' ? 'active' : ''} onClick={() => setView('area')}>
+          Building and area
         </button>
       </div>
-      {caption && <div className="tour-caption">{caption}</div>}
       <PlaybackBar
         minutes={sim.minutes}
         setMinutes={sim.setMinutes}

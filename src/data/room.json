@@ -1,36 +1,410 @@
 {
  "units": "meters",
  "origin": "back-left floor corner; X=right, Y=up, Z=toward window wall",
- "floor_outline": [[0,0],[2.75,0],[2.75,1.0],[4.15,1.0],[4.15,4.1],[0,4.1]],
+ "floor_outline": [
+  [
+   0,
+   0
+  ],
+  [
+   2.75,
+   0
+  ],
+  [
+   2.75,
+   1.0
+  ],
+  [
+   4.15,
+   1.0
+  ],
+  [
+   4.15,
+   4.1
+  ],
+  [
+   0,
+   4.1
+  ]
+ ],
  "ceiling_height": 3.0,
  "openings": [
-  {"id": "door", "wall": "right (X=4.15)", "z": [1.82,2.55], "y": [0,2.0]},
-  {"id": "closet_opening", "wall": "notch (Z=1.0)", "x": [3.25,4.0], "y": [0,2.0], "note": "clothes hanging inside"},
-  {"id": "window", "wall": "front (Z=4.10)", "x": [2.9,3.9], "y": [0.95,2.05], "note": "curtain"}
+  {
+   "id": "washroom_door",
+   "wall": "right (X=4.15)",
+   "z": [
+    1.82,
+    2.55
+   ],
+   "y": [
+    0,
+    2.0
+   ],
+   "note": "brown wooden door; opens into the washroom"
+  },
+  {
+   "id": "door",
+   "wall": "notch (Z=1.0)",
+   "x": [
+    3.25,
+    4.0
+   ],
+   "y": [
+    0,
+    2.0
+   ],
+   "note": "main entrance; clothes hang on its hooks"
+  },
+  {
+   "id": "window",
+   "wall": "front (Z=4.10)",
+   "x": [
+    2.9,
+    3.9
+   ],
+   "y": [
+    0.95,
+    2.05
+   ],
+   "note": "curtain"
+  }
  ],
  "fixtures": [
-  {"id": "switchboard", "wall": "notch (Z=1.0)", "pos": [2.95,1.35,1.0]}
+  {
+   "id": "switchboard",
+   "wall": "notch (Z=1.0)",
+   "pos": [
+    2.95,
+    1.35,
+    1.0
+   ]
+  },
+  {
+   "id": "ceiling_fan",
+   "wall": "ceiling",
+   "pos": [
+    2.0,
+    3.0,
+    2.1
+   ],
+   "estimated": true,
+   "note": "not in the scan; move to where yours is"
+  },
+  {
+   "id": "tube_light",
+   "wall": "left (X=0)",
+   "pos": [
+    0.05,
+    2.45,
+    2.6
+   ],
+   "estimated": true,
+   "note": "not in the scan; move to where yours is"
+  },
+  {
+   "id": "switchboard_2",
+   "wall": "right (X=4.15)",
+   "pos": [
+    4.15,
+    1.3,
+    2.62
+   ],
+   "note": "by the washing machine"
+  }
  ],
  "objects": [
-  {"id": "wardrobe", "desc": "Built-in wardrobe (white, clothes hung on door, bags on top)", "center": [0.175,1.0,0.9], "size": [0.35,2.0,1.5]},
-  {"id": "wall_shelf", "desc": "Small wall shelf on left wall", "center": [0.1,1.65,1.87], "size": [0.2,0.5,0.4]},
-  {"id": "kitchen_counter", "desc": "Kitchen counter / granite slab with items", "center": [0.275,0.46,3.14], "size": [0.55,0.92,1.92]},
-  {"id": "counter_chair", "desc": "Plastic chair at counter", "center": [0.775,0.425,3.425], "size": [0.45,0.85,0.45]},
-  {"id": "study_table", "desc": "Study table (items/monitor on top)", "center": [1.95,0.44,3.85], "size": [1.2,0.88,0.5]},
-  {"id": "table_chair", "desc": "Orange plastic chair facing table", "center": [1.775,0.425,3.35], "size": [0.45,0.85,0.4]},
-  {"id": "bags_under_table", "desc": "Black bags under/right of table", "center": [2.6,0.25,3.85], "size": [0.6,0.5,0.4]},
-  {"id": "mattress", "desc": "Floor mattress with blankets", "center": [1.875,0.09,0.825], "size": [1.65,0.18,1.55]},
-  {"id": "backpack", "desc": "Black bag on floor by back wall", "center": [0.65,0.2,0.2], "size": [0.5,0.4,0.3]},
-  {"id": "pink_cushion", "desc": "Pink checked cushion on floor", "center": [2.25,0.05,1.875], "size": [0.4,0.1,0.35]},
-  {"id": "black_device", "desc": "Flat black device on floor (rotated ~30 deg)", "center": [1.45,0.025,2.275], "size": [0.4,0.05,0.45]},
-  {"id": "chair_2", "desc": "Plastic chair with clothes on it", "center": [3.4,0.425,2.725], "size": [0.4,0.85,0.35]},
-  {"id": "white_stand", "desc": "White stand/appliance by right wall", "center": [3.925,0.475,3.075], "size": [0.45,0.95,0.75]},
-  {"id": "black_container", "desc": "Black container on white stand", "center": [3.95,1.125,3.0], "size": [0.2,0.35,0.2]},
-  {"id": "door_mat", "desc": "Striped door mat", "center": [3.8,0.005,2.375], "size": [0.4,0.01,0.45]},
-  {"id": "towels", "desc": "Towels on hooks, right wall", "center": [4.125,1.175,1.475], "size": [0.05,1.25,0.45]},
-  {"id": "hanging_bag", "desc": "Black bag hanging on front wall", "center": [2.35,1.6,4.05], "size": [0.2,0.5,0.1]}
+  {
+   "id": "wardrobe",
+   "desc": "Built-in wardrobe (white, clothes hung on door, bags on top)",
+   "center": [
+    0.175,
+    1.0,
+    0.9
+   ],
+   "size": [
+    0.35,
+    2.0,
+    1.5
+   ]
+  },
+  {
+   "id": "wall_shelf",
+   "desc": "Small wall shelf on left wall",
+   "center": [
+    0.1,
+    1.65,
+    1.87
+   ],
+   "size": [
+    0.2,
+    0.5,
+    0.4
+   ]
+  },
+  {
+   "id": "kitchen_counter",
+   "desc": "Kitchen counter / granite slab with items",
+   "center": [
+    0.275,
+    0.46,
+    3.14
+   ],
+   "size": [
+    0.55,
+    0.92,
+    1.92
+   ]
+  },
+  {
+   "id": "counter_chair",
+   "desc": "Plastic chair at counter",
+   "center": [
+    0.775,
+    0.425,
+    3.425
+   ],
+   "size": [
+    0.45,
+    0.85,
+    0.45
+   ]
+  },
+  {
+   "id": "study_table",
+   "desc": "Study table (items/monitor on top)",
+   "center": [
+    1.95,
+    0.44,
+    3.85
+   ],
+   "size": [
+    1.2,
+    0.88,
+    0.5
+   ]
+  },
+  {
+   "id": "table_chair",
+   "desc": "Orange plastic chair facing table",
+   "center": [
+    1.775,
+    0.425,
+    3.35
+   ],
+   "size": [
+    0.45,
+    0.85,
+    0.4
+   ]
+  },
+  {
+   "id": "bags_under_table",
+   "desc": "Black bags under/right of table",
+   "center": [
+    2.6,
+    0.25,
+    3.85
+   ],
+   "size": [
+    0.6,
+    0.5,
+    0.4
+   ]
+  },
+  {
+   "id": "mattress",
+   "desc": "Floor mattress with blankets",
+   "center": [
+    1.875,
+    0.09,
+    0.825
+   ],
+   "size": [
+    1.65,
+    0.18,
+    1.55
+   ]
+  },
+  {
+   "id": "backpack",
+   "desc": "Black bag on floor by back wall",
+   "center": [
+    0.65,
+    0.2,
+    0.2
+   ],
+   "size": [
+    0.5,
+    0.4,
+    0.3
+   ]
+  },
+  {
+   "id": "pink_cushion",
+   "desc": "Pink checked cushion on floor",
+   "center": [
+    2.25,
+    0.05,
+    1.875
+   ],
+   "size": [
+    0.4,
+    0.1,
+    0.35
+   ]
+  },
+  {
+   "id": "black_device",
+   "desc": "Flat black device on floor (rotated ~30 deg)",
+   "center": [
+    1.45,
+    0.025,
+    2.275
+   ],
+   "size": [
+    0.4,
+    0.05,
+    0.45
+   ]
+  },
+  {
+   "id": "chair_2",
+   "desc": "Plastic chair with clothes on it",
+   "center": [
+    3.4,
+    0.425,
+    2.725
+   ],
+   "size": [
+    0.4,
+    0.85,
+    0.35
+   ]
+  },
+  {
+   "id": "washing_machine",
+   "desc": "Semi-automatic top-load washing machine (white, maroon base)",
+   "center": [
+    3.925,
+    0.475,
+    3.075
+   ],
+   "size": [
+    0.45,
+    0.95,
+    0.75
+   ]
+  },
+  {
+   "id": "air_fryer",
+   "desc": "Air fryer on the washing machine",
+   "center": [
+    3.95,
+    1.11,
+    3.05
+   ],
+   "size": [
+    0.26,
+    0.32,
+    0.26
+   ]
+  },
+  {
+   "id": "door_mat",
+   "desc": "Striped door mat",
+   "center": [
+    3.8,
+    0.005,
+    2.375
+   ],
+   "size": [
+    0.4,
+    0.01,
+    0.45
+   ]
+  },
+  {
+   "id": "towels",
+   "desc": "Towels on hooks, right wall",
+   "center": [
+    4.125,
+    1.175,
+    1.475
+   ],
+   "size": [
+    0.05,
+    1.25,
+    0.45
+   ]
+  },
+  {
+   "id": "hanging_bag",
+   "desc": "Black bag hanging on front wall",
+   "center": [
+    2.35,
+    1.6,
+    4.05
+   ],
+   "size": [
+    0.2,
+    0.5,
+    0.1
+   ]
+  },
+  {
+   "id": "fridge",
+   "desc": "Single-door fridge (dark brown) in the corner by the window",
+   "center": [
+    3.79,
+    0.575,
+    3.735
+   ],
+   "size": [
+    0.58,
+    1.15,
+    0.53
+   ]
+  },
+  {
+   "id": "loft",
+   "desc": "Loft shelf above the right wall with boxes",
+   "center": [
+    3.85,
+    2.185,
+    3.3
+   ],
+   "size": [
+    0.5,
+    0.07,
+    1.6
+   ],
+   "estimated": true
+  },
+  {
+   "id": "badminton_racket",
+   "desc": "Badminton racket hanging on the right wall",
+   "center": [
+    4.07,
+    1.7,
+    3.7
+   ],
+   "size": [
+    0.03,
+    0.66,
+    0.22
+   ]
+  }
  ],
- "uncertain": [
-  {"id": "angled_panel", "desc": "Tall panel ~2.0 m high, angled ~40 deg, likely an open door/shutter leaf", "from": [3.25,3.7], "to": [4.1,3.05]}
- ]
+ "uncertain": [],
+ "washroom": {
+  "wall": "right (X=4.15)",
+  "along_z": [
+   1.0,
+   2.65
+  ],
+  "depth": 1.5,
+  "floor_drop": 0.02,
+  "estimated": true,
+  "note": "behind the right wall; size is a guess (not in the scan), change along_z and depth to your real size"
+ }
 }

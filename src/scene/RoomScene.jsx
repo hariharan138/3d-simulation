@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { Suspense, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Html, OrbitControls } from '@react-three/drei';
+import { ContactShadows, Environment, Html, Lightformer, OrbitControls } from '@react-three/drei';
 import { ZONES } from '../sim/roomDay.js';
 import RoomModel from './RoomModel.jsx';
 import { BuildContext } from './BuildContext.js';
@@ -77,8 +77,9 @@ function CameraRig({ mode, tour }) {
   return null;
 }
 
-// Sky and lights. Fades from day to dusk to night over 3 seconds.
-function Lighting({ isNight }) {
+// Sky and lights. Night fades the sky from day to dusk to night over 3 seconds.
+// `lights` is the room's own Lights stat; it sets the daytime ambient level.
+function Lighting({ isNight, lights }) {
   const { scene } = useThree();
   const ambient = useRef();
   const sun = useRef();
@@ -97,7 +98,7 @@ function Lighting({ isNight }) {
     else sky.copy(SKY_DUSK).lerp(SKY_NIGHT, (n - 0.5) * 2);
     scene.background = sky;
 
-    if (ambient.current) ambient.current.intensity = 0.8 - 0.55 * n;
+    if (ambient.current) ambient.current.intensity = (lights ? 0.45 : 0.6) - 0.3 * n;
     if (sun.current) sun.current.intensity = 1 - n;
     warm.current.forEach((l) => {
       if (l) l.intensity = n * 3;
@@ -106,7 +107,7 @@ function Lighting({ isNight }) {
 
   return (
     <>
-      <ambientLight ref={ambient} intensity={0.8} />
+      <ambientLight ref={ambient} intensity={0.6} />
       <directionalLight ref={sun} position={[5, 8, 4]} intensity={1} castShadow shadow-mapSize={[2048, 2048]} />
       {WARM_POINTS.map((p, i) => (
         <pointLight
@@ -122,6 +123,17 @@ function Lighting({ isNight }) {
         />
       ))}
     </>
+  );
+}
+
+// Soft studio-style reflections built in code, so nothing is downloaded at runtime.
+function RoomEnvironment() {
+  return (
+    <Environment resolution={256} frames={1}>
+      <Lightformer intensity={1.2} position={[0, 5, 0]} rotation-x={Math.PI / 2} scale={[10, 10, 1]} color="#fff6ea" />
+      <Lightformer intensity={0.8} position={[0, 2, 6]} scale={[6, 3, 1]} color="#e6f1ff" />
+      <Lightformer intensity={0.4} position={[-6, 2, 0]} rotation-y={Math.PI / 2} scale={[6, 3, 1]} color="#ffffff" />
+    </Environment>
   );
 }
 
@@ -150,7 +162,7 @@ function Occupant({ zone }) {
   );
 }
 
-export default function RoomScene({ zone, cameraMode, isNight, tour, tourOn, replayKey }) {
+export default function RoomScene({ zone, cameraMode, lights, isNight, tour, tourOn, replayKey }) {
   const build = useMemo(() => ({ t: 0 }), []);
 
   // Restart the build animation when Replay is pressed.
@@ -172,9 +184,13 @@ export default function RoomScene({ zone, cameraMode, isNight, tour, tourOn, rep
         minDistance={2}
         maxDistance={25}
       />
-      <Lighting isNight={isNight} />
+      <Lighting isNight={isNight} lights={lights} />
+      <RoomEnvironment />
 
-      <RoomModel />
+      <Suspense fallback={null}>
+        <RoomModel zone={zone} lights={lights} />
+      </Suspense>
+      <ContactShadows position={[2.07, 0.003, 2.05]} scale={5} resolution={512} opacity={0.45} blur={2.2} far={1.2} />
 
       {Object.entries(ZONES)
         .filter(([, z]) => z.pos)
